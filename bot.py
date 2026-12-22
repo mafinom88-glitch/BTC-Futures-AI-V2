@@ -1055,6 +1055,9 @@ def make_arabic_report():
                          if candles_5m and candles_5m[-1]["open"] else 0.0),
     )
     direction = signal.direction
+    f["direction"] = direction
+    f["confidence"] = signal.confidence
+    f["signal_basis"] = signal.basis
     direction_ar = "صعود 🟢" if direction == "UP" else "هبوط 🔴"
 
     # These are descriptive model-strength bands, NOT calibrated probabilities.
@@ -1113,6 +1116,12 @@ async def five_minute_scheduler():
             target_open_ms += 300_000
             fire_at += 300.0
         await asyncio.sleep(max(0.1, fire_at - time.time()))
+
+        # If Android suspended Termux past the candle boundary, do not send
+        # a late "pre-close" alert for a candle that has already opened.
+        if time.time() >= target_open_ms / 1000.0:
+            log.warning("Missed pre-close alert window for target=%s", target_open_ms)
+            continue
 
         try:
             target_open_ms, direction, score, message, features = make_arabic_report()
