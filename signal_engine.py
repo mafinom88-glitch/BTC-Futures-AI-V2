@@ -114,3 +114,16 @@ def candle_fallback(candles5, candles15=()):
         0.0, trend5=trend5, trend15=trend15,
         momentum_bps=momentum, candle_body_bps=body,
     )
+
+
+def next_preclose_target(now_seconds: float, lead_seconds: int, interval_seconds: int = 300):
+    """Return (target candle open in ms, alert wall-clock time in seconds)."""
+    now_seconds = float(now_seconds)
+    interval_seconds = int(interval_seconds)
+    lead_seconds = max(1, min(interval_seconds - 1, int(lead_seconds)))
+    target_open = (int(now_seconds // interval_seconds) + 1) * interval_seconds
+    fire_at = target_open - lead_seconds
+    if fire_at <= now_seconds:
+        target_open += interval_seconds
+        fire_at += interval_seconds
+    return int(target_open * 1000), float(fire_at)
