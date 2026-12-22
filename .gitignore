@@ -6,3 +6,13 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+# Local trading-bot data and audit exports (never commit subscriber IDs or local history)
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+audit_*.csv
+audit_*.txt
+BTC_AI_AUDIT.zip
+database_backup_*.sqlite3
