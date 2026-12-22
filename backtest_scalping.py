@@ -12,17 +12,24 @@ the maximum holding period is short; inspect actual funding if extending it.
 """
 import argparse
 import csv
+import hashlib
+import io
 import json
 import math
 import time
-from datetime import datetime, timezone
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 API = "https://fapi.binance.com/fapi/v1/klines"
+ARCHIVE_BASE = "https://data.binance.vision/data/futures/um"
 MINUTE_MS = 60_000
 FIVE_MS = 300_000
+DATA_SOURCE = "Binance USD-M REST klines"
 
 
 def fetch_1m(start_ms, end_ms, pause=0.12):
@@ -42,6 +49,11 @@ def fetch_1m(start_ms, end_ms, pause=0.12):
                     rows = json.loads(response.read().decode("utf-8"))
                 last_error = None
                 break
+            except HTTPError as exc:
+                if exc.code == 451:
+                    raise
+                last_error = exc
+                time.sleep(1.0 + attempt * 1.5)
             except Exception as exc:
                 last_error = exc
                 time.sleep(1.0 + attempt * 1.5)
@@ -64,6 +76,114 @@ def fetch_1m(start_ms, end_ms, pause=0.12):
             break
         time.sleep(pause)
     return [rows_by_time[k] for k in sorted(rows_by_time)]
+
+
+def _download_archive(url):
+    last_error = None
+    for attempt in range(4):
+        try:
+            request = Request(url, headers={"User-Agent": "BTC-Futures-AI-Research/1.0"})
+            with urlopen(request, timeout=45) as response:
+                return response.read()
+        except HTTPError as exc:
+            if exc.code == 404:
+                return None
+            last_error = exc
+            time.sleep(1.0 + attempt)
+        except Exception as exc:
+            last_error = exc
+            time.sleep(1.0 + attempt)
+    if last_error:
+        raise RuntimeError(f"Binance public archive download failed for {url}: {last_error}")
+    return None
+
+
+def _read_archive_rows(url, start_ms, end_ms):
+    blob = _download_archive(url)
+    if blob is None:
+        print(f"Archive file not published; skipping: {url}")
+        return []
+
+    checksum_blob = _download_archive(url + ".CHECKSUM")
+    if checksum_blob:
+        expected = checksum_blob.decode("utf-8", errors="replace").split()[0].lower()
+        actual = hashlib.sha256(blob).hexdigest().lower()
+        if expected != actual:
+            raise RuntimeError(f"SHA-256 mismatch for Binance archive: {url}")
+
+    rows_by_time = {}
+    with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+        csv_names = [name for name in archive.namelist() if name.lower().endswith(".csv")]
+        if not csv_names:
+            raise RuntimeError(f"No CSV file inside archive: {url}")
+        with archive.open(csv_names[0]) as raw:
+            text_stream = io.TextIOWrapper(raw, encoding="utf-8", newline="")
+            for row in csv.reader(text_stream):
+                if len(row) < 6:
+                    continue
+                try:
+                    ts = int(row[0])
+                    if ts < start_ms or ts > end_ms:
+                        continue
+                    rows_by_time[ts] = {
+                        "t": ts, "open": float(row[1]), "high": float(row[2]),
+                        "low": float(row[3]), "close": float(row[4]),
+                        "volume": float(row[5]),
+                    }
+                except (ValueError, TypeError):
+                    # Some archive variants include a CSV header.
+                    continue
+    return [rows_by_time[k] for k in sorted(rows_by_time)]
+
+
+def fetch_1m_archive(start_ms, end_ms):
+    """Download official Binance USD-M monthly/daily archives and verify SHA-256."""
+    global DATA_SOURCE
+    start_date = datetime.fromtimestamp(start_ms / 1000, timezone.utc).date()
+    end_date = datetime.fromtimestamp(end_ms / 1000, timezone.utc).date()
+    today = datetime.now(timezone.utc).date()
+    # Binance publishes daily archives on the following day; do not request today's file.
+    archive_end_date = min(end_date, today - timedelta(days=1))
+    if archive_end_date < start_date:
+        raise RuntimeError("No completed Binance archive day exists in the selected range.")
+
+    tasks = []
+    month_cursor = date(start_date.year, start_date.month, 1)
+    current_month = date(today.year, today.month, 1)
+    while month_cursor <= date(archive_end_date.year, archive_end_date.month, 1):
+        if month_cursor < current_month:
+            ym = month_cursor.strftime("%Y-%m")
+            name = f"BTCUSDT-1m-{ym}.zip"
+            url = f"{ARCHIVE_BASE}/monthly/klines/BTCUSDT/1m/{name}"
+            tasks.append(url)
+        else:
+            day = max(start_date, month_cursor)
+            month_end_day = (date(month_cursor.year + (month_cursor.month == 12),
+                                  1 if month_cursor.month == 12 else month_cursor.month + 1, 1)
+                             - timedelta(days=1))
+            last_day = min(archive_end_date, month_end_day)
+            while day <= last_day:
+                day_text = day.isoformat()
+                name = f"BTCUSDT-1m-{day_text}.zip"
+                url = f"{ARCHIVE_BASE}/daily/klines/BTCUSDT/1m/{name}"
+                tasks.append(url)
+                day += timedelta(days=1)
+        if month_cursor.month == 12:
+            month_cursor = date(month_cursor.year + 1, 1, 1)
+        else:
+            month_cursor = date(month_cursor.year, month_cursor.month + 1, 1)
+
+    collected = {}
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futures = [pool.submit(_read_archive_rows, url, start_ms, end_ms) for url in tasks]
+        for future in futures:
+            for row in future.result():
+                collected[row["t"]] = row
+    rows = [collected[k] for k in sorted(collected)]
+    if len(rows) < 1000:
+        raise RuntimeError(f"Insufficient rows from Binance public archive: {len(rows)}")
+    DATA_SOURCE = "Binance official data.binance.vision USD-M archive (SHA-256 checked)"
+    return rows
 
 
 def aggregate_5m(minute_rows):
@@ -375,7 +495,11 @@ def main():
     end_ms = int(time.time() * 1000) // MINUTE_MS * MINUTE_MS - MINUTE_MS
     start_ms = end_ms - args.days * 86_400_000
     print(f"Downloading {args.days} days of BTCUSDT USD-M 1m candles...")
-    minute_rows = fetch_1m(start_ms, end_ms)
+    try:
+        minute_rows = fetch_1m(start_ms, end_ms)
+    except Exception as exc:
+        print(f"REST history unavailable ({exc}); switching to Binance public archives...")
+        minute_rows = fetch_1m_archive(start_ms, end_ms)
     bars = aggregate_5m(minute_rows)
     if len(bars) < 1000:
         raise SystemExit(f"Not enough contiguous 5m history: {len(bars)} bars.")
@@ -383,6 +507,7 @@ def main():
     outdir.mkdir(parents=True, exist_ok=True)
     report = {
         "symbol": "BTCUSDT", "market": "Binance USD-M perpetual",
+        "data_source": DATA_SOURCE,
         "signal_timing": "5 seconds before target 5m open; last 1m candle excluded",
         "entry": "target 5m open with adverse slippage",
         "exit": "0.8 ATR stop / 1.2 ATR target / max 3 bars; stop wins same-bar collision",
