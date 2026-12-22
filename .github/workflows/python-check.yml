@@ -15,6 +15,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile project scripts
-        run: python -m py_compile bot.py audit_history.py signal_engine.py tests/test_signal_engine.py
+        run: python -m py_compile bot.py audit_history.py signal_engine.py backtest_scalping.py tests/test_signal_engine.py tests/test_backtest_scalping.py
       - name: Run unit tests
         run: python -m unittest discover -s tests -v

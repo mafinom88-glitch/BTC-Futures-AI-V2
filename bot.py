@@ -252,7 +252,7 @@ async def telegram_call(method, payload=None):
     async with session.post(url, json=payload or {}, timeout=30) as response:
         result = await response.json()
         if not result.get("ok"):
-            log.warning("Telegram API error on %s: %s", method, result)
+            raise RuntimeError(f"Telegram API error on {method}: {result}")
         return result
 
 
@@ -265,11 +265,27 @@ async def send_message(chat_id, message):
 
 
 async def broadcast(message):
-    for chat_id in list(subscribers):
-        try:
-            await send_message(chat_id, message)
-        except Exception as exc:
-            log.warning("Could not send message to %s: %s", chat_id, exc)
+    # Retry only failed recipients, so successful chats do not receive duplicates.
+    pending = list(subscribers)
+    delivered = 0
+    for attempt in range(3):
+        failed = []
+        for chat_id in pending:
+            try:
+                await send_message(chat_id, message)
+                delivered += 1
+            except Exception as exc:
+                log.warning("Could not send message to %s (attempt %s): %s",
+                            chat_id, attempt + 1, exc)
+                failed.append(chat_id)
+        pending = failed
+        if not pending:
+            break
+        if attempt < 2:
+            await asyncio.sleep(0.5 * (attempt + 1))
+    if pending:
+        log.error("Telegram delivery failed for %s subscriber(s)", len(pending))
+    return delivered
 
 
 def status_text():
@@ -1142,11 +1158,11 @@ async def five_minute_scheduler():
                             target_open_ms, generated_target_ms)
                 continue
             last_message = message
-            last_signal_target = target_open_ms
             save_prediction(target_open_ms, direction, score, features, message)
-            await broadcast(message)
-            log.info("5m directional alert sent: target=%s direction=%s score=%s",
-                     target_open_ms, direction, score)
+            last_signal_target = target_open_ms
+            delivered = await broadcast(message)
+            log.info("5m directional alert processed: target=%s direction=%s score=%s delivered=%s",
+                     target_open_ms, direction, score, delivered)
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -1163,9 +1179,24 @@ async def five_minute_scheduler():
                     "تنبيه احتياطي بسبب تعذر إكمال التحليل المعتاد؛ لا ينفذ البوت صفقات."
                 )
                 last_message = fallback_message
-                await broadcast(fallback_message)
+                fallback_features = {
+                    "ready": False, "fallback": True,
+                    "confidence": signal.confidence,
+                    "signal_basis": signal.basis,
+                    "reason": "تعذر إكمال دورة التحليل المعتادة"
+                }
+                if (time.time() < target_open_ms / 1000.0
+                        and not prediction_exists(target_open_ms)):
+                    save_prediction(
+                        target_open_ms, signal.direction, 0.0,
+                        fallback_features, fallback_message
+                    )
+                    last_signal_target = target_open_ms
+                    delivered = await broadcast(fallback_message)
+                    log.warning("Fallback alert processed for target=%s delivered=%s",
+                                target_open_ms, delivered)
             except Exception:
-                log.exception("Could not create fallback directional alert")
+                log.exception("Could not create or persist fallback directional alert")
 
 
 # ----------------------------- Main -------------------------------------

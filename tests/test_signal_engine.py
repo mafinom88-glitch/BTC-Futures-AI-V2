@@ -24,9 +24,9 @@ class DirectionTests(unittest.TestCase):
 
     def test_flat_context_still_has_direction_but_very_low_confidence(self):
         signal = resolve_direction(0.0)
-        self.assertEqual(signal.direction, "DOWN")
+        self.assertEqual(signal.direction, "UP")
         self.assertEqual(signal.confidence, "منخفض")
-        self.assertIn("لا توجد حركة", signal.basis)
+        self.assertIn("اضطراري", signal.basis)
 
     def test_candle_history_fallback(self):
         candles = [

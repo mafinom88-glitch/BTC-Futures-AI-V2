@@ -32,6 +32,7 @@ def resolve_direction(
     trend15: int = 0,
     momentum_bps: float = 0.0,
     candle_body_bps: float = 0.0,
+    fallback_direction: int = 0,
 ) -> DirectionalSignal:
     """Choose UP/DOWN from the live score, then a transparent fallback stack."""
     score = float(score) if isfinite(float(score)) else 0.0
@@ -56,12 +57,17 @@ def resolve_direction(
             basis = "اتجاه جسم الشمعة الحالية كحل احتياطي"
             strength = min(0.12, abs(candle_body_bps) / 10.0)
 
+        if direction_sign == 0 and fallback_direction:
+            direction_sign = 1 if fallback_direction > 0 else -1
+            basis = "اتجاه آخر شمعة غير مسطحة؛ ترجيح احتياطي ضعيف"
+            strength = 0.0
+
         if direction_sign == 0:
-            # Deterministic tie-break for a genuinely flat/empty context.
-            # This is deliberately marked very-low confidence, never a claim
-            # that the market contains a directional edge.
-            direction_sign = -1
-            basis = "كسر تعادل احتياطي؛ لا توجد حركة اتجاهية كافية"
+            # The user-facing alert contract requires UP or DOWN even when
+            # the feed contains no directional information. Make that forced
+            # fallback explicit and keep its confidence at the minimum.
+            direction_sign = 1
+            basis = "اختيار اضطراري صعود بسبب غياب الإشارة؛ لا توجد أفضلية مثبتة"
             strength = 0.0
 
     if strength >= 0.32:
@@ -110,9 +116,21 @@ def candle_fallback(candles5, candles15=()):
         _sign(ema(closes15[-80:], 20) - ema(closes15[-80:], 50))
         if len(closes15) >= 50 else 0
     )
+    last_nonflat = 0
+    for candle in reversed(candles5):
+        candle_open = float(candle.get("open", 0.0))
+        candle_close = float(candle.get("close", 0.0))
+        if candle_close > candle_open:
+            last_nonflat = 1
+            break
+        if candle_close < candle_open:
+            last_nonflat = -1
+            break
+
     return resolve_direction(
         0.0, trend5=trend5, trend15=trend15,
         momentum_bps=momentum, candle_body_bps=body,
+        fallback_direction=last_nonflat,
     )
 
 
