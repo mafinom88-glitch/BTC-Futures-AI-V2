@@ -340,6 +340,26 @@ def split_metrics(trades, n_bars):
     }
     return {name: metrics(rows) for name, rows in sections.items()}
 
+def walk_forward_metrics(trades, n_bars, initial_train_fraction=0.50, test_fraction=0.10):
+    """Expanding-window evaluation with untouched, sequential test windows."""
+    first_test = max(1, int(n_bars * initial_train_fraction))
+    step = max(1, int(n_bars * test_fraction))
+    folds = []
+    fold = 1
+    start = first_test
+    while start < n_bars:
+        end = min(n_bars, start + step)
+        train_rows = [x for x in trades if x["index"] < start]
+        test_rows = [x for x in trades if start <= x["index"] < end]
+        folds.append({
+            "fold": fold, "train_end_index_exclusive": start,
+            "test_start_index": start, "test_end_index_exclusive": end,
+            "train": metrics(train_rows), "test_oos": metrics(test_rows),
+        })
+        fold += 1
+        start = end
+    return folds
+
 
 def main():
     parser = argparse.ArgumentParser(description="BTCUSDT 5m scalping research backtest (no live orders)")
@@ -376,7 +396,8 @@ def main():
     for strategy in ("trend_pullback", "breakout_momentum", "range_reversion"):
         trades = run_strategy(strategy, bars, minute_rows, args.fee_bps, args.slippage_bps)
         report["strategies"][strategy] = {
-            "all": metrics(trades), "chronological_splits": split_metrics(trades, len(bars))
+            "all": metrics(trades), "chronological_splits": split_metrics(trades, len(bars)),
+            "walk_forward_expanding": walk_forward_metrics(trades, len(bars))
         }
         for row in trades:
             row["strategy"] = strategy
@@ -406,6 +427,8 @@ def main():
         lines.append(f"[{name}]")
         for split, values in result["chronological_splits"].items():
             lines.append(f" {split}: {json.dumps(values, ensure_ascii=False)}")
+        for fold in result["walk_forward_expanding"]:
+            lines.append(f" walk-forward fold {fold['fold']} test: {json.dumps(fold['test_oos'], ensure_ascii=False)}")
     lines += ["", report["warning"], "No strategy should be considered validated unless test_oos expectancy is positive after costs and robust across more periods."]
     (outdir / "summary.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
