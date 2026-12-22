@@ -2,6 +2,7 @@ import unittest
 
 from backtest_scalping import (
     aggregate_5m, partial_5m_before_close, simulate_trade, metrics,
+    walk_forward_metrics,
 )
 
 
@@ -67,6 +68,15 @@ class ExecutionModelTests(unittest.TestCase):
         self.assertEqual(result["trades"], 3)
         self.assertAlmostEqual(result["win_rate_pct"], 100 / 3)
         self.assertGreater(result["max_drawdown_pct"], 0)
+
+    def test_walk_forward_windows_are_chronological_and_non_overlapping(self):
+        trades = [{"index": i, "net_return": 0.001} for i in range(100)]
+        folds = walk_forward_metrics(trades, 100, 0.5, 0.2)
+        self.assertEqual(len(folds), 3)
+        self.assertEqual(folds[0]["test_start_index"], 50)
+        self.assertEqual(folds[0]["test_end_index_exclusive"], 70)
+        self.assertEqual(folds[1]["test_start_index"], 70)
+        self.assertEqual(folds[2]["test_end_index_exclusive"], 100)
 
 
 if __name__ == "__main__":
