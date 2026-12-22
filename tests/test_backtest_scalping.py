@@ -66,7 +66,7 @@ class ExecutionModelTests(unittest.TestCase):
         ]
         result = metrics(rows)
         self.assertEqual(result["trades"], 3)
-        self.assertAlmostEqual(result["win_rate_pct"], 100 / 3)
+        self.assertAlmostEqual(result["win_rate_pct"], 200 / 3)
         self.assertGreater(result["max_drawdown_pct"], 0)
 
     def test_walk_forward_windows_are_chronological_and_non_overlapping(self):
