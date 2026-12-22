@@ -1,0 +1,45 @@
+name: Historical scalping research
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "backtest_scalping.py"
+      - ".github/workflows/research-backtest.yml"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Historical days to test (30-200)"
+        required: false
+        default: "90"
+      fee_bps:
+        description: "Fee per side in basis points"
+        required: false
+        default: "5"
+      slippage_bps:
+        description: "Slippage per side in basis points"
+        required: false
+        default: "1"
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run historical BTCUSDT research backtest
+        run: |
+          DAYS="\${{ inputs.days || '90' }}"
+          FEE="\${{ inputs.fee_bps || '5' }}"
+          SLIPPAGE="\${{ inputs.slippage_bps || '1' }}"
+          python backtest_scalping.py --days "$DAYS" --fee-bps "$FEE" --slippage-bps "$SLIPPAGE" --out backtest_results
+      - name: Upload backtest report
+        uses: actions/upload-artifact@v4
+        with:
+          name: btcusdt-scalping-backtest
+          path: backtest_results/
+          if-no-files-found: error
+          retention-days: 30
