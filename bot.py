@@ -151,7 +151,7 @@ def prediction_exists(target_open_ms):
     con = database()
     try:
         row = con.execute(
-            "SELECT 1 FROM predictions WHERE target_open_ms=? LIMIT 1",
+            "SELECT 1 FROM predictions WHERE target_open_ms=? AND direction IN ('UP','DOWN') LIMIT 1",
             (int(target_open_ms),)
         ).fetchone()
         return row is not None
