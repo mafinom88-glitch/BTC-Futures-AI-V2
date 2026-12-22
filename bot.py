@@ -110,9 +110,17 @@ def database():
             outcome TEXT,
             target_open REAL,
             target_close REAL,
-            settled_ms INTEGER
+            settled_ms INTEGER,
+            features_json TEXT,
+            report_text TEXT
         )
     """)
+    # Migrate databases created by earlier V2 builds without losing history.
+    columns = {row[1] for row in con.execute("PRAGMA table_info(predictions)")}
+    if "features_json" not in columns:
+        con.execute("ALTER TABLE predictions ADD COLUMN features_json TEXT")
+    if "report_text" not in columns:
+        con.execute("ALTER TABLE predictions ADD COLUMN report_text TEXT")
     con.commit()
     return con
 
@@ -134,13 +142,15 @@ def set_subscriber(chat_id, active):
     con.close()
 
 
-def save_prediction(target_open_ms, direction, score):
+def save_prediction(target_open_ms, direction, score, features=None, report_text=None):
     con = database()
+    features_json = json.dumps(features or {}, ensure_ascii=False, allow_nan=False)
     con.execute("""
         INSERT OR REPLACE INTO predictions
-        (target_open_ms, created_ms, direction, score)
-        VALUES(?,?,?,?)
-    """, (int(target_open_ms), int(time.time() * 1000), direction, score))
+        (target_open_ms, created_ms, direction, score, features_json, report_text)
+        VALUES(?,?,?,?,?,?)
+    """, (int(target_open_ms), int(time.time() * 1000), direction, score,
+          features_json, report_text))
     con.commit()
     con.close()
 
@@ -1013,7 +1023,7 @@ def make_arabic_report():
             f"وقت التقرير: {local_clock}\n\n"
             "لا توجد إشارة صعود أو هبوط موثوقة حالياً. لا يتم تنفيذ صفقات."
         )
-        return target_open_ms, "WAIT", None, message
+        return target_open_ms, "WAIT", None, message, features or {"ready": False, "reason": reason}
 
     f = features
     score = f["score"]
@@ -1063,7 +1073,7 @@ def make_arabic_report():
         f"وقت التقرير: {local_clock}\n\n"
         "التوقع شمعة واحدة فقط. لا ينفذ البوت صفقات، والنتيجة ليست ضماناً."
     )
-    return target_open_ms, direction, score, message
+    return target_open_ms, direction, score, message, f
 
 
 async def minute_scheduler():
@@ -1076,10 +1086,10 @@ async def minute_scheduler():
         await asyncio.sleep(max(0.1, next_target - now))
 
         try:
-            target_open_ms, direction, score, message = make_arabic_report()
+            target_open_ms, direction, score, message, features = make_arabic_report()
             last_message = message
             last_signal_target = target_open_ms
-            save_prediction(target_open_ms, direction, score)
+            save_prediction(target_open_ms, direction, score, features, message)
             await broadcast(message)
             log.info("Minute report sent: target=%s direction=%s score=%s",
                      target_open_ms, direction, score)
