@@ -100,10 +100,15 @@ def main():
         raise SystemExit("No prediction rows found.")
 
     targets = [int(row["target_open_ms"]) for row in predictions]
-    print(f"Prediction records: {len(predictions)}")
-    print("Fetching matching BTCUSDT USD-M Futures 1m candles from Binance...")
-    candles = fetch_klines(min(targets), min(max(targets), int(time.time() * 1000)))
     now_ms = int(time.time() * 1000)
+    closed_targets = [target for target in targets if target + INTERVAL_MS <= now_ms]
+    print(f"Prediction records: {len(predictions)}")
+    candles = {}
+    if closed_targets:
+        print("Fetching matching BTCUSDT USD-M Futures 1m candles from Binance...")
+        candles = fetch_klines(min(closed_targets), max(closed_targets))
+    else:
+        print("No prediction target candle has closed yet; skipping Binance history request.")
 
     output_rows = []
     counts = Counter()
