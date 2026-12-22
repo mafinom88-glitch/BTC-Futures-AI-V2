@@ -43,7 +43,6 @@ REST_BASE = "https://fapi.binance.com"
 PUBLIC_WS = "wss://fstream.binance.com/public/stream"
 MARKET_WS = "wss://fstream.binance.com/market/stream"
 ALERT_BEFORE_CLOSE = max(1, min(15, int(os.getenv("ALERT_BEFORE_CLOSE_SECONDS", "5"))))
-MIN_SCORE = max(0.01, min(0.80, float(os.getenv("MIN_SCORE", "0.12"))))
 DB_PATH = os.getenv("DB_PATH", "btc_futures_ai_v2.sqlite3")
 
 logging.basicConfig(
