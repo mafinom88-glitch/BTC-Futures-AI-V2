@@ -77,10 +77,11 @@ def load_predictions(db_path):
         required = {"target_open_ms", "created_ms", "direction", "score"}
         if not required.issubset(columns):
             raise RuntimeError("The predictions table is missing required columns.")
-        optional = [name for name in ("outcome", "features_json", "report_text") if name in columns]
+        optional = [name for name in ("outcome", "features_json", "report_text", "timeframe") if name in columns]
         select = ["target_open_ms", "created_ms", "direction", "score"] + optional
+        where = " WHERE timeframe='5m'" if "timeframe" in columns else ""
         rows = con.execute(
-            "SELECT " + ",".join(select) + " FROM predictions ORDER BY target_open_ms"
+            "SELECT " + ",".join(select) + " FROM predictions" + where + " ORDER BY target_open_ms"
         ).fetchall()
         return [dict(zip(select, row)) for row in rows]
     finally:
