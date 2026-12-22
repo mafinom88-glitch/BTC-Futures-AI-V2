@@ -32,9 +32,9 @@ jobs:
           python-version: "3.12"
       - name: Run historical BTCUSDT research backtest
         run: |
-          DAYS="\${{ inputs.days || '90' }}"
-          FEE="\${{ inputs.fee_bps || '5' }}"
-          SLIPPAGE="\${{ inputs.slippage_bps || '1' }}"
+          DAYS="${{ inputs.days || '90' }}"
+          FEE="${{ inputs.fee_bps || '5' }}"
+          SLIPPAGE="${{ inputs.slippage_bps || '1' }}"
           python backtest_scalping.py --days "$DAYS" --fee-bps "$FEE" --slippage-bps "$SLIPPAGE" --out backtest_results
       - name: Upload backtest report
         uses: actions/upload-artifact@v4
