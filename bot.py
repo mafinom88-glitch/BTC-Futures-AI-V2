@@ -54,8 +54,8 @@ session = None
 running = True
 subscribers = set()
 
-candles_1m = deque(maxlen=1800)
-candles_5m = deque(maxlen=300)
+candles_5m = deque(maxlen=600)
+candles_15m = deque(maxlen=300)
 
 # Trades: (timestamp_ms, signed_quote_notional, price)
 # Positive = aggressive buyer; negative = aggressive seller.
@@ -262,7 +262,7 @@ def status_text():
     lines = [
         "🛰 حالة BTC Futures AI V2",
         f"الزوج: {SYMBOL} Perpetual",
-        f"شموع 1m: {len(candles_1m)} | شموع 5m: {len(candles_5m)}",
+        f"شموع 5m: {len(candles_5m)} | شموع 15m: {len(candles_15m)}",
         f"دفتر الأوامر: {'متزامن' if book_synced else 'غير متزامن'}",
         f"فجوات تسلسل الدفتر التي رُصدت: {book_gap_count}",
         f"عمر آخر تحديث Mark Price: {mark_age:.1f}s" if mark_age is not None else "Mark Price: غير متاح",
@@ -351,13 +351,13 @@ def parse_kline(row):
 
 
 async def load_initial_klines():
-    one = await rest_get("/fapi/v1/klines", {"symbol": SYMBOL, "interval": "1m", "limit": 1500})
-    five = await rest_get("/fapi/v1/klines", {"symbol": SYMBOL, "interval": "5m", "limit": 100})
-    for row in one:
-        candles_1m.append(parse_kline(row))
+    five = await rest_get("/fapi/v1/klines", {"symbol": SYMBOL, "interval": "5m", "limit": 300})
+    fifteen = await rest_get("/fapi/v1/klines", {"symbol": SYMBOL, "interval": "15m", "limit": 100})
     for row in five:
         candles_5m.append(parse_kline(row))
-    log.info("Loaded initial candles: 1m=%d, 5m=%d", len(candles_1m), len(candles_5m))
+    for row in fifteen:
+        candles_15m.append(parse_kline(row))
+    log.info("Loaded initial candles: 5m=%d, 15m=%d", len(candles_5m), len(candles_15m))
 
 
 async def fetch_depth_snapshot():
@@ -554,37 +554,37 @@ def price_return_bps(seconds=20):
 
 
 def calc_features():
-    if len(candles_1m) < 60 or len(candles_5m) < 55:
+    if len(candles_5m) < 60 or len(candles_15m) < 55:
         return None
 
-    d1 = list(candles_1m)
     d5 = list(candles_5m)
-    closes1 = [x["close"] for x in d1]
+    d15 = list(candles_15m)
     closes5 = [x["close"] for x in d5]
-    last = d1[-1]
+    closes15 = [x["close"] for x in d15]
+    last = d5[-1]
     price = last["close"]
 
-    ema9 = ema(closes1[-150:], 9)
-    ema21 = ema(closes1[-150:], 21)
-    ema20_5 = ema(closes5[-200:], 20)
-    ema50_5 = ema(closes5[-200:], 50)
-    rsi14 = rsi(closes1[-30:], 14)
-    atr14 = atr_value(d1[-40:], 14)
-    adx14 = adx_simple(d5[-100:], 14)
-    vwap = session_vwap(d1)
+    ema9_5 = ema(closes5[-150:], 9)
+    ema21_5 = ema(closes5[-150:], 21)
+    ema20_15 = ema(closes15[-200:], 20)
+    ema50_15 = ema(closes15[-200:], 50)
+    rsi14 = rsi(closes5[-30:], 14)
+    atr14 = atr_value(d5[-40:], 14)
+    adx14 = adx_simple(d15[-100:], 14)
+    vwap = session_vwap(d5)
 
-    trend5 = 1 if ema20_5 > ema50_5 else (-1 if ema20_5 < ema50_5 else 0)
-    trend1 = 1 if ema9 > ema21 else (-1 if ema9 < ema21 else 0)
+    trend5 = 1 if ema9_5 > ema21_5 else (-1 if ema9_5 < ema21_5 else 0)
+    trend15 = 1 if ema20_15 > ema50_15 else (-1 if ema20_15 < ema50_15 else 0)
 
     # Pullback/reclaim: look for price testing the fast/medium EMA zone
     # while the higher-timeframe trend remains intact.
     pullback_up = (
-        trend5 > 0 and last["low"] <= ema21 * 1.0015 and
-        price >= ema9 and price >= last["open"]
+        trend15 > 0 and last["low"] <= ema21_5 * 1.0015 and
+        price >= ema9_5 and price >= last["open"]
     )
     pullback_down = (
-        trend5 < 0 and last["high"] >= ema21 * 0.9985 and
-        price <= ema9 and price <= last["open"]
+        trend15 < 0 and last["high"] >= ema21_5 * 0.9985 and
+        price <= ema9_5 and price <= last["open"]
     )
     pullback_score = 1 if pullback_up else (-1 if pullback_down else 0)
 
@@ -626,8 +626,8 @@ def calc_features():
 
     long_liq, short_liq, liq_events = liquidation_metrics(30)
     relvol = 1.0
-    if len(d1) >= 22:
-        avg_vol = sum(x["volume"] for x in d1[-21:-1]) / 20.0
+    if len(d5) >= 22:
+        avg_vol = sum(x["volume"] for x in d5[-21:-1]) / 20.0
         if avg_vol > 0:
             relvol = last["volume"] / avg_vol
 
@@ -638,8 +638,8 @@ def calc_features():
 
     # Weighted composite. This remains a hand-designed score, not a probability.
     score = (
-        0.18 * trend5 +
-        0.13 * trend1 +
+        0.18 * trend15 +
+        0.13 * trend5 +
         0.10 * vwap_side +
         0.14 * pullback_score +
         0.15 * max(-1.0, min(1.0, delta_ratio)) +
@@ -656,7 +656,7 @@ def calc_features():
     score = max(-1.0, min(1.0, score))
     return {
         "ready": True, "score": score, "price": price,
-        "trend5": trend5, "trend1": trend1, "vwap": vwap,
+        "trend5": trend5, "trend15": trend15, "vwap": vwap,
         "rsi": rsi14, "adx": adx14, "atr_pct": atr_pct,
         "pullback": pullback_score, "delta": delta_ratio,
         "flow_quote": signed_flow, "ofi": ofi, "obi": book["obi"],
@@ -931,7 +931,7 @@ def update_kline(data, interval_deque):
         interval_deque[-1] = row
     else:
         interval_deque.append(row)
-    if row["closed"] and interval_deque is candles_1m:
+    if row["closed"] and interval_deque is candles_5m:
         settle_prediction(row)
 
 
@@ -939,8 +939,8 @@ async def market_stream_receiver():
     # Regular market data belongs on /market (not /public).
     streams = "/".join([
         f"{SYMBOL.lower()}@aggTrade",
-        f"{SYMBOL.lower()}@kline_1m",
         f"{SYMBOL.lower()}@kline_5m",
+        f"{SYMBOL.lower()}@kline_15m",
         f"{SYMBOL.lower()}@markPrice@1s",
         f"{SYMBOL.lower()}@forceOrder"
     ])
@@ -970,10 +970,10 @@ async def market_stream_receiver():
 
                         elif event_type == "kline":
                             interval = data.get("k", {}).get("i")
-                            if interval == "1m":
-                                update_kline(data, candles_1m)
-                            elif interval == "5m":
+                            if interval == "5m":
                                 update_kline(data, candles_5m)
+                            elif interval == "15m":
+                                update_kline(data, candles_15m)
 
                         elif event_type == "markPriceUpdate":
                             mark_data.update({
@@ -1010,14 +1010,14 @@ def make_arabic_report():
     global last_message, last_signal_target
     features = calc_features()
     now = time.time()
-    target_open_ms = (int(now // 60) + 1) * 60_000
+    target_open_ms = (int(now // 300) + 1) * 300_000
     local_clock = datetime.now().astimezone().strftime("%H:%M:%S")
 
     if not features or not features.get("ready"):
         reason = features.get("reason") if features else "نحتاج مزيداً من بيانات الشموع"
         message = (
             f"₿ BTC FUTURES AI V2 | {SYMBOL}\n"
-            "السوق: USDⓈ-M Perpetual | الفريم: 1m\n"
+            "السوق: USDⓈ-M Perpetual | الفريم: 5m مع تأكيد 15m\n"
             "التوقع للشمعة القادمة: انتظار ⚪\n"
             f"السبب: {reason}\n"
             f"وقت التقرير: {local_clock}\n\n"
@@ -1038,7 +1038,7 @@ def make_arabic_report():
     bear_index = 100.0 - bull_index
 
     trend5_ar = "صاعد" if f["trend5"] > 0 else ("هابط" if f["trend5"] < 0 else "محايد")
-    trend1_ar = "صاعد" if f["trend1"] > 0 else ("هابط" if f["trend1"] < 0 else "محايد")
+    trend15_ar = "صاعد" if f["trend15"] > 0 else ("هابط" if f["trend15"] < 0 else "محايد")
     pullback_ar = "تصحيح صاعد محتمل" if f["pullback"] > 0 else (
         "تصحيح هابط محتمل" if f["pullback"] < 0 else "لا يوجد تأكيد تصحيح"
     )
@@ -1053,12 +1053,12 @@ def make_arabic_report():
 
     message = (
         f"₿ BTC FUTURES AI V2 | {SYMBOL}\n"
-        "Binance USDⓈ-M Perpetual | شمعة الهدف: 1m\n\n"
+        "Binance USDⓈ-M Perpetual | شمعة الهدف: 5m\n\n"
         f"اتجاه الشمعة القادمة: {direction_ar}\n"
         f"مؤشر الميل الفني: صعود {bull_index:.0f}/100 | هبوط {bear_index:.0f}/100\n"
         "(درجة فنية تجريبية وليست احتمالاً إحصائياً معايراً)\n\n"
         f"السعر: {f['price']:,.2f} USDT\n"
-        f"اتجاه 5m: {trend5_ar} | اتجاه 1m: {trend1_ar}\n"
+        f"اتجاه 5m: {trend5_ar} | اتجاه 15m: {trend15_ar}\n"
         f"Pullback: {pullback_ar}\n"
         f"RSI: {f['rsi']:.1f} | ADX 5m: {f['adx']:.1f}\n"
         f"VWAP: {'فوقه' if f['price'] > f['vwap'] else 'تحته'}\n"
@@ -1076,13 +1076,13 @@ def make_arabic_report():
     return target_open_ms, direction, score, message, f
 
 
-async def minute_scheduler():
+async def five_minute_scheduler():
     global last_message, last_signal_target
     while running:
         now = time.time()
-        next_target = (int(now // 60) + 1) * 60 - ALERT_BEFORE_CLOSE
+        next_target = (int(now // 300) + 1) * 300 - ALERT_BEFORE_CLOSE
         if next_target <= now:
-            next_target += 60
+            next_target += 300
         await asyncio.sleep(max(0.1, next_target - now))
 
         try:
@@ -1091,7 +1091,7 @@ async def minute_scheduler():
             last_signal_target = target_open_ms
             save_prediction(target_open_ms, direction, score, features, message)
             await broadcast(message)
-            log.info("Minute report sent: target=%s direction=%s score=%s",
+            log.info("5m report sent: target=%s direction=%s score=%s",
                      target_open_ms, direction, score)
         except asyncio.CancelledError:
             raise
@@ -1136,7 +1136,7 @@ async def main():
             asyncio.create_task(market_stream_receiver(), name="market-ws"),
             asyncio.create_task(sync_local_order_book(), name="order-book"),
             asyncio.create_task(poll_futures_context(), name="futures-context"),
-            asyncio.create_task(minute_scheduler(), name="minute-scheduler")
+            asyncio.create_task(five_minute_scheduler(), name="five-minute-scheduler")
         ]
 
         log.info("BTC Futures AI V2 started. Public data only; no trading.")
