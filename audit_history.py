@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit saved BTCUSDT 1m predictions against Binance USD-M Futures candles.
+"""Audit saved BTCUSDT 5m predictions against Binance USD-M Futures candles.
 
 Usage:
     python audit_history.py
@@ -20,17 +20,17 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 API = "https://fapi.binance.com/fapi/v1/klines"
-INTERVAL_MS = 60_000
+INTERVAL_MS = 300_000
 
 
 def fetch_klines(start_ms, end_ms):
-    """Fetch the smallest required 1m range in Binance's 1500-row pages."""
+    """Fetch the smallest required 5m range in Binance's 1500-row pages."""
     candles = {}
     cursor = int(start_ms)
     while cursor <= int(end_ms):
         params = urlencode({
             "symbol": "BTCUSDT",
-            "interval": "1m",
+            "interval": "5m",
             "startTime": cursor,
             "endTime": int(end_ms),
             "limit": 1500,
@@ -105,7 +105,7 @@ def main():
     print(f"Prediction records: {len(predictions)}")
     candles = {}
     if closed_targets:
-        print("Fetching matching BTCUSDT USD-M Futures 1m candles from Binance...")
+        print("Fetching matching BTCUSDT USD-M Futures 5m candles from Binance...")
         candles = fetch_klines(min(closed_targets), max(closed_targets))
     else:
         print("No prediction target candle has closed yet; skipping Binance history request.")
