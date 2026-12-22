@@ -49,7 +49,7 @@ def resolve_direction(
         fallback += 0.20 * _sign(momentum_bps)
         direction_sign = _sign(fallback)
         basis = "ترجيح الاتجاه والزخم بسبب حياد المحصلة"
-        strength = abs(fallback) * 0.35
+        strength = abs(fallback) * 0.25
 
         if direction_sign == 0 and abs(candle_body_bps) > 0.05:
             direction_sign = _sign(candle_body_bps)
