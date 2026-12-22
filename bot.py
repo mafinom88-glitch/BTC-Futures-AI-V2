@@ -711,10 +711,10 @@ def apply_depth_event(event, first=False):
 
     if not first and previous_bbo and current_bbo:
         flow = compute_bbo_ofi(previous_bbo, current_bbo)
-        ofi_history.append((int(event.get("E", time.time() * 1000)), flow))
+        ofi_history.append((int(event.get("_received_ms", time.time() * 1000)), flow))
 
     book_update_id = int(event["u"])
-    book_last_event_ms = int(event.get("E", time.time() * 1000))
+    book_last_event_ms = int(event.get("_received_ms", time.time() * 1000))
 
 
 async def public_market_receiver():
@@ -736,6 +736,7 @@ async def public_market_receiver():
                             data = data.get("data", data)
 
                             if data.get("e") == "depthUpdate":
+                                data["_received_ms"] = int(time.time() * 1000)
                                 depth_received += 1
                                 if depth_received <= 3 or depth_received % 100 == 0:
                                     log.info(
