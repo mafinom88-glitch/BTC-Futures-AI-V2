@@ -21,6 +21,8 @@ from datetime import datetime, timezone
 
 import aiohttp
 
+from signal_engine import candle_fallback, resolve_direction
+
 # Read simple KEY=VALUE .env file without an additional dependency.
 def load_env_file(path=".env"):
     if not os.path.exists(path):
@@ -304,11 +306,12 @@ async def telegram_polling():
                     await send_message(chat_id,
                         "مرحباً بك في BTC Futures AI V2 🇩🇿\n"
                         "السوق: Binance USDⓈ-M Futures — BTCUSDT Perpetual.\n"
-                        "سأرسل تقريراً كل دقيقة قبل إغلاق الشمعة الحالية.\n"
-                        "قد تكون النتيجة: صعود أو هبوط أو انتظار.\n\n"
+                        "سأرسل توقعاً واحداً قبل إغلاق كل شمعة 5 دقائق.\n"
+                        "كل إشعار سيكون صعوداً أو هبوطاً فقط، مع درجة ثقة وصفية.\n"
+                        "لا توجد رسائل انتظار ولا إشعارات بعد الإغلاق.\n\n"
                         "الأوامر:\n/status الحالة\n/last آخر تقرير\n/stats الإحصائيات\n"
                         "/pause إيقاف الإشعارات\n/resume استئناف\n/help المساعدة\n\n"
-                        "مهم: لا ينفذ البوت صفقات، والدرجة الفنية ليست احتمالاً إحصائياً معايراً.")
+                        "مهم: لا ينفذ البوت صفقات، ودرجة الثقة ليست احتمالاً إحصائياً معايراً.")
                 elif command == "/pause":
                     subscribers.discard(chat_id)
                     set_subscriber(chat_id, False)
@@ -594,11 +597,13 @@ def calc_features():
 
     delta_ratio, signed_flow, gross_flow, recent_trades = recent_trade_flow(20)
     book = book_metrics()
+    book_ready = book is not None
     if book is None:
-        return {
-            "ready": False,
-            "reason": "دفتر الأوامر غير متزامن أو بياناته قديمة",
-            "price": price
+        # Never suppress an entire candle prediction because the optional
+        # depth feed is resynchronizing. Missing microstructure inputs are neutral.
+        book = {
+            "obi": 0.0, "spread_bps": 0.0, "micro_bps": 0.0,
+            "best_bid": None, "best_ask": None, "depth_quote": 0.0
         }
 
     ofi = recent_ofi(20)
@@ -660,6 +665,7 @@ def calc_features():
     score = max(-1.0, min(1.0, score))
     return {
         "ready": True, "score": score, "price": price,
+        "book_ready": book_ready,
         "trend5": trend5, "trend15": trend15, "vwap": vwap,
         "rsi": rsi14, "adx": adx14, "atr_pct": atr_pct,
         "pullback": pullback_score, "delta": delta_ratio,
@@ -1018,27 +1024,41 @@ def make_arabic_report():
     local_clock = datetime.now().astimezone().strftime("%H:%M:%S")
 
     if not features or not features.get("ready"):
-        reason = features.get("reason") if features else "نحتاج مزيداً من بيانات الشموع"
+        # Candle-only fallback: every scheduled candle still receives a
+        # directional estimate, explicitly labelled low-confidence.
+        signal = candle_fallback(list(candles_5m), list(candles_15m))
+        direction = signal.direction
+        score = 0.0
+        fallback = {
+            "ready": False, "score": score, "fallback": True,
+            "reason": "بيانات المؤشرات غير مكتملة؛ استُخدم سجل الشموع",
+            "confidence": signal.confidence, "basis": signal.basis
+        }
+        direction_ar = "صعود 🟢" if direction == "UP" else "هبوط 🔴"
         message = (
             f"₿ BTC FUTURES AI V2 | {SYMBOL}\n"
-            "السوق: USDⓈ-M Perpetual | الفريم: 5m مع تأكيد 15m\n"
-            "التوقع للشمعة القادمة: انتظار ⚪\n"
-            f"السبب: {reason}\n"
-            f"وقت التقرير: {local_clock}\n\n"
-            "لا توجد إشارة صعود أو هبوط موثوقة حالياً. لا يتم تنفيذ صفقات."
+            "Binance USDⓈ-M Perpetual | الفريم: 5m\n\n"
+            f"توقع الشمعة القادمة: {direction_ar}\n"
+            f"الثقة التقديرية: {signal.confidence} — {signal.confidence_label}\n"
+            f"أساس الترجيح: {signal.basis}\n"
+            "تنبيه: بيانات المؤشرات غير مكتملة؛ هذا ترجيح منخفض الاعتمادية وليس احتمالاً إحصائياً.\n"
+            f"وقت الإرسال: {local_clock}\n"
+            "التوقع لشمعة واحدة فقط؛ لا ينفذ البوت صفقات."
         )
-        return target_open_ms, "WAIT", None, message, features or {"ready": False, "reason": reason}
+        return target_open_ms, direction, score, message, fallback
 
     f = features
-    score = f["score"]
-    direction = "WAIT"
-    direction_ar = "انتظار ⚪"
-    if abs(score) >= MIN_SCORE:
-        direction = "UP" if score > 0 else "DOWN"
-        direction_ar = "صعود 🟢" if score > 0 else "هبوط 🔴"
+    signal = resolve_direction(
+        f["score"], trend5=f["trend5"], trend15=f["trend15"],
+        momentum_bps=price_return_bps(20),
+        candle_body_bps=((candles_5m[-1]["close"] / candles_5m[-1]["open"] - 1.0) * 10000.0
+                         if candles_5m and candles_5m[-1]["open"] else 0.0),
+    )
+    direction = signal.direction
+    direction_ar = "صعود 🟢" if direction == "UP" else "هبوط 🔴"
 
-    # Split 0..100 technical tilt index; these are NOT calibrated probabilities.
-    bull_index = max(0.0, min(100.0, 50.0 + 50.0 * score))
+    # These are descriptive model-strength bands, NOT calibrated probabilities.
+    bull_index = max(0.0, min(100.0, 50.0 + 50.0 * f["score"]))
     bear_index = 100.0 - bull_index
 
     trend5_ar = "صاعد" if f["trend5"] > 0 else ("هابط" if f["trend5"] < 0 else "محايد")
@@ -1051,61 +1071,78 @@ def make_arabic_report():
     )
     oi_text = f"{f['oi60']:+.3f}%" if f["oi60"] is not None else "غير متاح"
     funding_text = f"{f['funding']*100:+.4f}%" if f["funding"] is not None else "غير متاح"
-
     long_liq = f"{f['long_liq']:,.0f} USDT"
     short_liq = f"{f['short_liq']:,.0f} USDT"
+    book_status = "متاح ومتزامن" if f.get("book_ready") else "غير متاح؛ تم تجاهله"
 
     message = (
         f"₿ BTC FUTURES AI V2 | {SYMBOL}\n"
         "Binance USDⓈ-M Perpetual | شمعة الهدف: 5m\n\n"
         f"اتجاه الشمعة القادمة: {direction_ar}\n"
+        f"قوة الترجيح: {signal.confidence} ({signal.confidence_label})\n"
+        f"سبب الاختيار: {signal.basis}\n"
         f"مؤشر الميل الفني: صعود {bull_index:.0f}/100 | هبوط {bear_index:.0f}/100\n"
-        "(درجة فنية تجريبية وليست احتمالاً إحصائياً معايراً)\n\n"
+        "(المؤشر ودرجة الثقة ليسا احتمالاً إحصائياً معايراً)\n\n"
         f"السعر: {f['price']:,.2f} USDT\n"
         f"اتجاه 5m: {trend5_ar} | اتجاه 15m: {trend15_ar}\n"
         f"Pullback: {pullback_ar}\n"
-        f"RSI: {f['rsi']:.1f} | ADX 5m: {f['adx']:.1f}\n"
+        f"RSI: {f['rsi']:.1f} | ADX: {f['adx']:.1f}\n"
         f"VWAP: {'فوقه' if f['price'] > f['vwap'] else 'تحته'}\n"
         f"CVD proxy 20s: {f['delta']:+.2f}\n"
-        f"دفتر الأوامر OBI: {f['obi']:+.2f} | OFI: {f['ofi']:+.2f}\n"
+        f"دفتر الأوامر: {book_status}\n"
+        f"OBI: {f['obi']:+.2f} | OFI: {f['ofi']:+.2f}\n"
         f"Microprice: {f['micro_bps']:+.2f} bps | Spread: {f['spread_bps']:.2f} bps\n"
         f"Open Interest change ~60s: {oi_text}\n"
         f"Funding: {funding_text} | Basis: {f['basis_bps']:+.2f} bps\n"
         f"امتصاص التدفق: {absorption_ar}\n"
         f"تصفيات 30s — Long: {long_liq} | Short: {short_liq}\n"
         f"ATR: {f['atr_pct']:.3f}% | Relative Volume: {f['relvol']:.2f}\n"
-        f"وقت التقرير: {local_clock}\n\n"
-        "التوقع شمعة واحدة فقط. لا ينفذ البوت صفقات، والنتيجة ليست ضماناً."
+        f"وقت الإرسال: {local_clock}\n\n"
+        "توقع واحد قبل الإغلاق لكل شمعة 5m. لا ينفذ البوت صفقات والنتيجة ليست ضماناً."
     )
-    return target_open_ms, direction, score, message, f
+    return target_open_ms, direction, f["score"], message, f
 
 
 async def five_minute_scheduler():
     global last_message, last_signal_target
     while running:
         now = time.time()
-        next_target = (int(now // 300) + 1) * 300 - ALERT_BEFORE_CLOSE
-        if next_target <= now:
-            next_target += 300
-        await asyncio.sleep(max(0.1, next_target - now))
+        target_open_ms = (int(now // 300) + 1) * 300_000
+        fire_at = target_open_ms / 1000.0 - ALERT_BEFORE_CLOSE
+        if fire_at <= now:
+            target_open_ms += 300_000
+            fire_at += 300.0
+        await asyncio.sleep(max(0.1, fire_at - time.time()))
 
         try:
             target_open_ms, direction, score, message, features = make_arabic_report()
+            if last_signal_target == target_open_ms:
+                continue
             last_message = message
             last_signal_target = target_open_ms
             save_prediction(target_open_ms, direction, score, features, message)
             await broadcast(message)
-            log.info("5m report sent: target=%s direction=%s score=%s",
+            log.info("5m directional alert sent: target=%s direction=%s score=%s",
                      target_open_ms, direction, score)
         except asyncio.CancelledError:
             raise
         except Exception:
-            log.exception("Minute report failed")
-            await broadcast(
-                "₿ BTC FUTURES AI V2\n"
-                "التوقع للشمعة القادمة: انتظار ⚪\n"
-                "تعذر إكمال التحليل في هذه الدقيقة. لم يتم إصدار إشارة."
-            )
+            log.exception("5m prediction cycle failed")
+            # Last-resort direction from candles; never broadcast a WAIT message.
+            try:
+                signal = candle_fallback(list(candles_5m), list(candles_15m))
+                direction_ar = "صعود 🟢" if signal.direction == "UP" else "هبوط 🔴"
+                fallback_message = (
+                    f"₿ BTC FUTURES AI V2 | {SYMBOL}\n"
+                    f"توقع الشمعة القادمة: {direction_ar}\n"
+                    f"الثقة: {signal.confidence} — {signal.confidence_label}\n"
+                    f"السبب: {signal.basis}\n"
+                    "تنبيه احتياطي بسبب تعذر إكمال التحليل المعتاد؛ لا ينفذ البوت صفقات."
+                )
+                last_message = fallback_message
+                await broadcast(fallback_message)
+            except Exception:
+                log.exception("Could not create fallback directional alert")
 
 
 # ----------------------------- Main -------------------------------------
