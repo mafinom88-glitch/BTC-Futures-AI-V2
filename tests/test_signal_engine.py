@@ -7,7 +7,7 @@ class DirectionTests(unittest.TestCase):
     def test_strong_positive_score_is_up(self):
         signal = resolve_direction(0.40, -1, -1, -5, -8)
         self.assertEqual(signal.direction, "UP")
-        self.assertEqual(signal.confidence, "متوسط")
+        self.assertEqual(signal.confidence, "مرتفع نسبياً")
 
     def test_strong_negative_score_is_down(self):
         signal = resolve_direction(-0.40, 1, 1, 5, 8)
