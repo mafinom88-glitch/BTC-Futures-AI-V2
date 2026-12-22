@@ -1,6 +1,6 @@
 import unittest
 
-from signal_engine import candle_fallback, resolve_direction
+from signal_engine import candle_fallback, next_preclose_target, resolve_direction
 
 
 class DirectionTests(unittest.TestCase):
@@ -40,6 +40,21 @@ class DirectionTests(unittest.TestCase):
         signal = candle_fallback([])
         self.assertIn(signal.direction, ("UP", "DOWN"))
         self.assertEqual(signal.confidence, "منخفض")
+
+    def test_alert_is_scheduled_before_next_five_minute_close(self):
+        target_ms, fire_at = next_preclose_target(100.0, 5)
+        self.assertEqual(target_ms, 300000)
+        self.assertEqual(fire_at, 295.0)
+
+    def test_missed_alert_window_moves_to_the_following_candle(self):
+        target_ms, fire_at = next_preclose_target(296.0, 5)
+        self.assertEqual(target_ms, 600000)
+        self.assertEqual(fire_at, 595.0)
+
+    def test_alert_lead_is_clamped(self):
+        target_ms, fire_at = next_preclose_target(100.0, 0)
+        self.assertEqual(target_ms, 300000)
+        self.assertEqual(fire_at, 299.0)
 
 
 if __name__ == "__main__":
