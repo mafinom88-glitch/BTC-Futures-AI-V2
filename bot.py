@@ -147,6 +147,18 @@ def set_subscriber(chat_id, active):
     con.close()
 
 
+def prediction_exists(target_open_ms):
+    con = database()
+    try:
+        row = con.execute(
+            "SELECT 1 FROM predictions WHERE target_open_ms=? LIMIT 1",
+            (int(target_open_ms),)
+        ).fetchone()
+        return row is not None
+    finally:
+        con.close()
+
+
 def save_prediction(target_open_ms, direction, score, features=None, report_text=None):
     con = database()
     features_json = json.dumps(features or {}, ensure_ascii=False, allow_nan=False)
@@ -1108,12 +1120,9 @@ def make_arabic_report():
 async def five_minute_scheduler():
     global last_message, last_signal_target
     while running:
-        now = time.time()
-        target_open_ms = (int(now // 300) + 1) * 300_000
-        fire_at = target_open_ms / 1000.0 - ALERT_BEFORE_CLOSE
-        if fire_at <= now:
-            target_open_ms += 300_000
-            fire_at += 300.0
+        target_open_ms, fire_at = next_preclose_target(
+            time.time(), ALERT_BEFORE_CLOSE, 300
+        )
         await asyncio.sleep(max(0.1, fire_at - time.time()))
 
         # If Android suspended Termux past the candle boundary, do not send
@@ -1123,8 +1132,14 @@ async def five_minute_scheduler():
             continue
 
         try:
-            target_open_ms, direction, score, message, features = make_arabic_report()
-            if last_signal_target == target_open_ms:
+            if last_signal_target == target_open_ms or prediction_exists(target_open_ms):
+                last_signal_target = target_open_ms
+                log.info("Prediction already exists for target=%s; duplicate suppressed", target_open_ms)
+                continue
+            generated_target_ms, direction, score, message, features = make_arabic_report()
+            if generated_target_ms != target_open_ms:
+                log.warning("Alert target changed during scheduling; expected=%s actual=%s",
+                            target_open_ms, generated_target_ms)
                 continue
             last_message = message
             last_signal_target = target_open_ms
