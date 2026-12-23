@@ -18,13 +18,32 @@ def _safe_float(value, default=0.0):
 
 
 def _pivots(candles, left=2, right=2):
+    """Find confirmed swing points, collapsing equal-price plateaus to one pivot.
+
+    When adjacent candles share the same extreme, the rightmost candle in the
+    plateau is selected. Requiring a strictly lower high (or higher low) on
+    the right also keeps an unfinished plateau from being counted early.
+    """
     highs, lows = [], []
     for i in range(left, len(candles) - right):
         high = candles[i]["high"]
         low = candles[i]["low"]
-        if all(high >= candles[j]["high"] for j in range(i-left, i+right+1) if j != i):
+        left_range = range(i - left, i)
+        right_range = range(i + 1, i + right + 1)
+        high_neighbors = list(left_range) + list(right_range)
+        low_neighbors = high_neighbors
+
+        is_high = (
+            all(high >= candles[j]["high"] for j in high_neighbors)
+            and all(high > candles[j]["high"] for j in right_range)
+        )
+        is_low = (
+            all(low <= candles[j]["low"] for j in low_neighbors)
+            and all(low < candles[j]["low"] for j in right_range)
+        )
+        if is_high:
             highs.append((i, high))
-        if all(low <= candles[j]["low"] for j in range(i-left, i+right+1) if j != i):
+        if is_low:
             lows.append((i, low))
     return highs, lows
 
