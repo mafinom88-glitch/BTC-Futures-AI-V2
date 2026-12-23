@@ -76,8 +76,8 @@ def analyze_market_structure(candles, current_price=None, atr=None):
     if len(bars) < 12:
         return {"ready": False, "score": 0.0, "patterns": [],
                 "support": None, "resistance": None, "sweep": None,
-                "breakout": None, "retest": None, "demand": None, "supply": None,
-                "swing_high": None, "swing_low": None}
+                "breakout": None, "false_breakout": None, "retest": None,
+                "demand": None, "supply": None, "swing_high": None, "swing_low": None}
 
     price = _safe_float(current_price, bars[-1]["close"])
     ranges = [max(0.0, b["high"] - b["low"]) for b in bars[-14:]]
@@ -185,9 +185,11 @@ def analyze_market_structure(candles, current_price=None, atr=None):
         score += 0.35
     elif retest and "هابطة" in retest:
         score -= 0.35
-    if "قاعان" in patterns or "رأس وكتف مقلوب" in patterns or "مثلث صاعد" in patterns or "علم صاعد محتمل" in patterns:
+    bullish_patterns = {"قاعان", "رأس وكتف مقلوب", "مثلث صاعد", "علم صاعد محتمل"}
+    bearish_patterns = {"قمتان", "رأس وكتف", "مثلث هابط", "علم هابط محتمل"}
+    if any(pattern in bullish_patterns for pattern in patterns):
         score += 0.25
-    if "قمتان" in patterns or "رأس وكتف" in patterns or "مثلث هابط" in patterns or "علم هابط محتمل" in patterns:
+    if any(pattern in bearish_patterns for pattern in patterns):
         score -= 0.25
     if support and abs(price - support["price"]) <= tolerance:
         score += 0.12
@@ -205,6 +207,6 @@ def analyze_market_structure(candles, current_price=None, atr=None):
         "resistance": resistance["price"] if resistance else None,
         "swing_high": highs[-1][1] if highs else None,
         "swing_low": lows[-1][1] if lows else None,
-        "sweep": sweep, "breakout": breakout, "retest": retest,
+        "sweep": sweep, "breakout": breakout, "false_breakout": sweep, "retest": retest,
         "demand": demand, "supply": supply,
     }
