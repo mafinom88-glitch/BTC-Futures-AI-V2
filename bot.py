@@ -1160,7 +1160,7 @@ def make_arabic_report():
         f"الدعم الأقرب: {support_text} | المقاومة الأقرب: {resistance_text}\n"
         f"قمة/قاع سوينغ: {swing_high_text} / {swing_low_text}\n"
         f"مناطق العرض/الطلب: عرض {supply_text} | طلب {demand_text}\n"
-        f"سحب السيولة: {f.get('liquidity_sweep') or 'لا يوجد واضح'}\n"
+        f"الاختراق الكاذب/سحب السيولة: {f.get('false_breakout') or f.get('liquidity_sweep') or 'لا يوجد واضح'}\n"
         f"الاختراق: {f.get('breakout') or 'لا يوجد'} | إعادة الاختبار: {f.get('retest') or 'لا يوجد'}\n"
         f"درجة تحليل الهيكل: {f.get('structure_score', 0.0):+.2f}\n"
         f"ATR: {f['atr_pct']:.3f}% | Relative Volume: {f['relvol']:.2f}\n"
