@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 import aiohttp
 
 from signal_engine import candle_fallback, completed_candles, next_preclose_target, resolve_direction
+from technical_analysis import analyze_market_structure
 
 # Read simple KEY=VALUE .env file without an additional dependency.
 def load_env_file(path=".env"):
@@ -608,6 +609,7 @@ def calc_features():
     ema50_15 = ema(closes15[-200:], 50)
     rsi14 = rsi(closes5[-30:], 14)
     atr14 = atr_value(d5[-40:], 14)
+    structure = analyze_market_structure(completed_candles(d5), current_price=price, atr=atr14)
     adx14 = adx_simple(d15[-100:], 14)
     vwap = session_vwap(d5)
 
@@ -677,7 +679,7 @@ def calc_features():
     market_score = 0.15 if adx14 >= 18 and relvol >= 0.75 else 0.0
 
     # Weighted composite. This remains a hand-designed score, not a probability.
-    score = (
+    base_score = (
         0.18 * trend15 +
         0.13 * trend5 +
         0.10 * vwap_side +
@@ -690,6 +692,10 @@ def calc_features():
         0.02 * funding_score +
         0.02 * absorption
     )
+
+    # Add price structure as a bounded, modest vote. The legacy indicators
+    # retain most of the weight; pattern heuristics cannot dominate the signal.
+    score = (base_score + 0.10 * structure["score"]) / 1.10
 
     # Avoid boosting score just because volatility is high; ADX/relative volume
     # are only diagnostic here, not a standalone directional input.
@@ -705,7 +711,19 @@ def calc_features():
         "relvol": relvol, "oi60": oi60, "funding": funding_rate,
         "basis_bps": basis_bps, "absorption": absorption,
         "long_liq": long_liq, "short_liq": short_liq,
-        "liq_events": liq_events
+        "liq_events": liq_events,
+        "structure_score": structure["score"],
+        "patterns": structure["patterns"],
+        "support": structure["support"],
+        "resistance": structure["resistance"],
+        "swing_high": structure["swing_high"],
+        "swing_low": structure["swing_low"],
+        "liquidity_sweep": structure["sweep"],
+        "false_breakout": structure["false_breakout"],
+        "breakout": structure["breakout"],
+        "retest": structure["retest"],
+        "demand_zone": structure["demand"],
+        "supply_zone": structure["supply"]
     }
 
 
@@ -1108,6 +1126,15 @@ def make_arabic_report():
     long_liq = f"{f['long_liq']:,.0f} USDT"
     short_liq = f"{f['short_liq']:,.0f} USDT"
     book_status = "متاح ومتزامن" if f.get("book_ready") else "غير متاح؛ تم تجاهله"
+    patterns_text = "، ".join(f.get("patterns") or []) or "لم يُرصد نموذج مكتمل"
+    support_text = f"{f['support']:,.2f}" if f.get("support") is not None else "غير متاح"
+    resistance_text = f"{f['resistance']:,.2f}" if f.get("resistance") is not None else "غير متاح"
+    swing_high_text = f"{f['swing_high']:,.2f}" if f.get("swing_high") is not None else "غير متاح"
+    swing_low_text = f"{f['swing_low']:,.2f}" if f.get("swing_low") is not None else "غير متاح"
+    demand = f.get("demand_zone")
+    supply = f.get("supply_zone")
+    demand_text = f"{demand['low']:,.2f}–{demand['high']:,.2f}" if demand else "غير متاحة"
+    supply_text = f"{supply['low']:,.2f}–{supply['high']:,.2f}" if supply else "غير متاحة"
 
     message = (
         f"₿ BTC FUTURES AI V2 | {SYMBOL}\n"
@@ -1130,6 +1157,13 @@ def make_arabic_report():
         f"Funding: {funding_text} | Basis: {f['basis_bps']:+.2f} bps\n"
         f"امتصاص التدفق: {absorption_ar}\n"
         f"تصفيات 30s — Long: {long_liq} | Short: {short_liq}\n"
+        f"النماذج الفنية: {patterns_text}\n"
+        f"الدعم الأقرب: {support_text} | المقاومة الأقرب: {resistance_text}\n"
+        f"قمة/قاع سوينغ: {swing_high_text} / {swing_low_text}\n"
+        f"مناطق العرض/الطلب: عرض {supply_text} | طلب {demand_text}\n"
+        f"الاختراق الكاذب/سحب السيولة: {f.get('false_breakout') or f.get('liquidity_sweep') or 'لا يوجد واضح'}\n"
+        f"الاختراق: {f.get('breakout') or 'لا يوجد'} | إعادة الاختبار: {f.get('retest') or 'لا يوجد'}\n"
+        f"درجة تحليل الهيكل: {f.get('structure_score', 0.0):+.2f}\n"
         f"ATR: {f['atr_pct']:.3f}% | Relative Volume: {f['relvol']:.2f}\n"
         f"وقت الإرسال: {local_clock}\n\n"
         "توقع واحد قبل الإغلاق لكل شمعة 5m. لا ينفذ البوت صفقات والنتيجة ليست ضماناً."
