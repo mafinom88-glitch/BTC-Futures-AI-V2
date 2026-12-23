@@ -2,8 +2,33 @@ import unittest
 
 from backtest_scalping import (
     aggregate_5m, partial_5m_before_close, simulate_trade, metrics,
-    walk_forward_metrics,
+    walk_forward_metrics, fee_sensitivity_metrics,
 )
+
+
+class FeeSensitivityTests(unittest.TestCase):
+    def test_recalculates_fees_without_removing_simulated_slippage(self):
+        trades = [
+            {"gross_bps": 20.0},
+            {"gross_bps": -10.0},
+        ]
+
+        result = fee_sensitivity_metrics(trades, (0, 5, 10))
+
+        self.assertAlmostEqual(result["0"]["expectancy_bps"], 5.0)
+        self.assertAlmostEqual(result["0"]["profit_factor"], 2.0)
+        self.assertAlmostEqual(result["5"]["expectancy_bps"], -5.0)
+        self.assertAlmostEqual(result["5"]["profit_factor"], 0.5)
+        self.assertAlmostEqual(result["10"]["expectancy_bps"], -15.0)
+        self.assertAlmostEqual(result["10"]["profit_factor"], 0.0)
+
+    def test_rejects_invalid_fee_sensitivity_values(self):
+        with self.assertRaises(ValueError):
+            fee_sensitivity_metrics([{"gross_bps": 10.0}], (-1,))
+        with self.assertRaises(ValueError):
+            fee_sensitivity_metrics([{"gross_bps": 10.0}], (float("nan"),))
+        with self.assertRaises(ValueError):
+            fee_sensitivity_metrics([{"gross_bps": 10.0}], (101,))
 
 
 class HistoricalDataTests(unittest.TestCase):
