@@ -60,6 +60,100 @@ class MarketStructureTests(unittest.TestCase):
         self.assertIn("أسفل القاع", result["sweep"])
         self.assertGreater(result["score"], 0)
 
+    def test_double_top_requires_two_peaks_with_a_lower_middle_pivot(self):
+        bars = []
+        for i in range(13):
+            high = 100.0 + i * 0.01
+            if i == 2:
+                high = 110.0
+            elif i == 6:
+                high = 106.0
+            elif i == 10:
+                high = 110.0
+            bars.append(candle(100.0, high, 95.0 + i * 0.01, 100.0))
+
+        result = analyze_market_structure(bars, current_price=100.0, atr=1.0)
+        self.assertIn("قمتان", result["patterns"])
+        self.assertNotIn("رأس وكتف", result["patterns"])
+
+    def test_double_top_rejects_a_higher_middle_peak(self):
+        bars = []
+        for i in range(13):
+            high = 100.0 + i * 0.01
+            if i == 2:
+                high = 110.0
+            elif i == 6:
+                high = 112.0
+            elif i == 10:
+                high = 110.0
+            bars.append(candle(100.0, high, 95.0 + i * 0.01, 100.0))
+
+        result = analyze_market_structure(bars, current_price=100.0, atr=1.0)
+        self.assertNotIn("قمتان", result["patterns"])
+        self.assertIn("رأس وكتف", result["patterns"])
+
+    def test_double_top_rejects_an_insufficient_intermediate_pullback(self):
+        bars = []
+        for i in range(13):
+            high = 100.0 + i * 0.01
+            if i == 2:
+                high = 110.0
+            elif i == 6:
+                high = 109.9
+            elif i == 10:
+                high = 110.0
+            bars.append(candle(100.0, high, 95.0 + i * 0.01, 100.0))
+
+        result = analyze_market_structure(bars, current_price=100.0, atr=1.0)
+        self.assertNotIn("قمتان", result["patterns"])
+
+    def test_double_bottom_requires_two_lows_with_a_higher_middle_pivot(self):
+        bars = []
+        for i in range(13):
+            low = 100.0 - i * 0.01
+            if i == 2:
+                low = 90.0
+            elif i == 6:
+                low = 94.0
+            elif i == 10:
+                low = 90.0
+            bars.append(candle(100.0, 120.0 + i * 0.01, low, 100.0))
+
+        result = analyze_market_structure(bars, current_price=100.0, atr=1.0)
+        self.assertIn("قاعان", result["patterns"])
+        self.assertNotIn("رأس وكتف مقلوب", result["patterns"])
+
+    def test_double_bottom_rejects_a_lower_middle_pivot(self):
+        bars = []
+        for i in range(13):
+            low = 100.0 - i * 0.01
+            if i == 2:
+                low = 90.0
+            elif i == 6:
+                low = 88.0
+            elif i == 10:
+                low = 90.0
+            bars.append(candle(100.0, 120.0 + i * 0.01, low, 100.0))
+
+        result = analyze_market_structure(bars, current_price=100.0, atr=1.0)
+        self.assertNotIn("قاعان", result["patterns"])
+        self.assertIn("رأس وكتف مقلوب", result["patterns"])
+
+    def test_double_bottom_rejects_an_insufficient_intermediate_bounce(self):
+        bars = []
+        for i in range(13):
+            low = 100.0 - i * 0.01
+            if i == 2:
+                low = 90.0
+            elif i == 6:
+                low = 90.1
+            elif i == 10:
+                low = 90.0
+            bars.append(candle(100.0, 120.0 + i * 0.01, low, 100.0))
+
+        result = analyze_market_structure(bars, current_price=100.0, atr=1.0)
+        self.assertNotIn("قاعان", result["patterns"])
+
     def test_result_has_all_structure_fields(self):
         bars = [candle(100+i*0.1, 102+i*0.1, 98+i*0.1, 101+i*0.1)
                 for i in range(30)]
