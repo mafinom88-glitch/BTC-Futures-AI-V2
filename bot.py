@@ -719,6 +719,7 @@ def calc_features():
         "swing_high": structure["swing_high"],
         "swing_low": structure["swing_low"],
         "liquidity_sweep": structure["sweep"],
+        "false_breakout": structure["false_breakout"],
         "breakout": structure["breakout"],
         "retest": structure["retest"],
         "demand_zone": structure["demand"],
