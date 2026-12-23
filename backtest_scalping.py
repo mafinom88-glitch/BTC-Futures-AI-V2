@@ -466,6 +466,26 @@ def metrics(trades):
     }
 
 
+def fee_sensitivity_metrics(trades, fee_levels_bps=(0.0, 5.0, 10.0)):
+    """Recalculate net metrics at alternative fees while preserving simulated fills.
+
+    Each trade's gross_bps already includes the slippage-adjusted entry and exit.
+    This isolates fee sensitivity; it does not re-simulate fills or slippage.
+    """
+    results = {}
+    for fee_bps in sorted({float(value) for value in fee_levels_bps}):
+        if not math.isfinite(fee_bps) or fee_bps < 0 or fee_bps > 100:
+            raise ValueError("Fee sensitivity values must be finite and between 0 and 100 bps.")
+        adjusted = [
+            {
+                "net_return": (float(row["gross_bps"]) - 2.0 * fee_bps) / 10_000.0
+            }
+            for row in trades
+        ]
+        results[f"{fee_bps:g}"] = metrics(adjusted)
+    return results
+
+
 def split_metrics(trades, n_bars):
     cuts = (int(n_bars * 0.60), int(n_bars * 0.80))
     sections = {
@@ -543,9 +563,14 @@ def main():
     all_rows = []
     for strategy in ("trend_pullback", "breakout_momentum", "range_reversion"):
         trades = run_strategy(strategy, bars, minute_rows, args.fee_bps, args.slippage_bps)
+        oos_cut = int(len(bars) * 0.80)
+        test_oos_trades = [row for row in trades if row["index"] >= oos_cut]
+        fee_levels = (0.0, args.fee_bps, 10.0)
         report["strategies"][strategy] = {
-            "all": metrics(trades), "chronological_splits": split_metrics(trades, len(bars)),
-            "walk_forward_expanding": walk_forward_metrics(trades, len(bars))
+            "all": metrics(trades),
+            "chronological_splits": split_metrics(trades, len(bars)),
+            "walk_forward_expanding": walk_forward_metrics(trades, len(bars)),
+            "fee_sensitivity_test_oos": fee_sensitivity_metrics(test_oos_trades, fee_levels),
         }
         for row in trades:
             row["strategy"] = strategy
@@ -577,6 +602,12 @@ def main():
             lines.append(f" {split}: {json.dumps(values, ensure_ascii=False)}")
         for fold in result["walk_forward_expanding"]:
             lines.append(f" walk-forward fold {fold['fold']} test: {json.dumps(fold['test_oos'], ensure_ascii=False)}")
+        lines.append(" Fee sensitivity on test_oos (simulated slippage unchanged; gross_bps includes slippage):")
+        for fee_bps, values in result["fee_sensitivity_test_oos"].items():
+            lines.append(
+                f"  fee {fee_bps} bps/side: expectancy={values['expectancy_bps']:.2f} bps, "
+                f"profit_factor={values['profit_factor']}, net_return={values['net_return_pct']:.2f}%"
+            )
     lines += ["", report["warning"], "No strategy should be considered validated unless test_oos expectancy is positive after costs and robust across more periods."]
     (outdir / "summary.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
