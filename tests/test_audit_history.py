@@ -17,13 +17,17 @@ def prediction(direction, score, outcome, features, timestamp):
 class SignalDiagnosticsTests(unittest.TestCase):
     def test_reports_direction_score_bands_and_feature_medians(self):
         rows = [
-            prediction("UP", 0.05, "correct", {"trend5": 1, "rsi": 55},
+            prediction("UP", 0.05, "correct", {"trend5": 1, "rsi": 55,
+                       "signal_basis": "trend fallback", "confidence": "low"},
                        "2026-12-01T00:00:00+00:00"),
-            prediction("DOWN", -0.15, "incorrect", {"trend5": -1, "rsi": 45},
+            prediction("DOWN", -0.15, "incorrect", {"trend5": -1, "rsi": 45,
+                       "signal_basis": "composite", "confidence": "medium"},
                        "2026-12-01T00:05:00+00:00"),
-            prediction("UP", 0.35, "incorrect", {"trend5": -1, "rsi": 48},
+            prediction("UP", 0.35, "incorrect", {"trend5": -1, "rsi": 48,
+                       "signal_basis": "composite", "confidence": "high"},
                        "2026-12-01T00:10:00+00:00"),
-            prediction("DOWN", -0.04, "correct", {"trend5": 1, "rsi": 52},
+            prediction("DOWN", -0.04, "correct", {"trend5": 1, "rsi": 52,
+                       "signal_basis": "candle fallback", "confidence": "low"},
                        "2026-12-01T00:15:00+00:00"),
         ]
 
@@ -33,6 +37,10 @@ class SignalDiagnosticsTests(unittest.TestCase):
         self.assertIn("DOWN: n=2, correct=1, incorrect=1, hit_rate=50.00%", report)
         self.assertIn("|score| 0.00-0.10: n=2, correct=2, incorrect=0, hit_rate=100.00%", report)
         self.assertIn("|score| 0.10-0.20: n=1, correct=0, incorrect=1, hit_rate=0.00%", report)
+        self.assertIn("fallback (|score| < 0.08): n=2, correct=2, incorrect=0, hit_rate=100.00%", report)
+        self.assertIn("composite score (|score| >= 0.08): n=2, correct=0, incorrect=2, hit_rate=0.00%", report)
+        self.assertIn("trend fallback: n=1, correct=1, incorrect=0", report)
+        self.assertIn("low: n=2, correct=2, incorrect=0", report)
         self.assertIn("Aligned: 2/2", report)
         self.assertIn("trend5: correct median=1 (n=2) | incorrect median=-1 (n=2)", report)
         self.assertIn("early_half: n=2", report)
