@@ -16,8 +16,8 @@ class ArchiveParserTests(unittest.TestCase):
 
     def test_reads_official_archive_and_verifies_checksum(self):
         blob = self.make_archive(
-            "open_time,open,high,low,close,volume,close_time\\n"
-            "60000,100,102,99,101,12,119999\\n"
+            "open_time,open,high,low,close,volume,close_time\n"
+            "60000,100,102,99,101,12,119999\n"
         )
         checksum = (hashlib.sha256(blob).hexdigest() + " archive.zip").encode()
         with patch("backtest_scalping._download_archive", side_effect=[blob, checksum]):
@@ -28,7 +28,7 @@ class ArchiveParserTests(unittest.TestCase):
         self.assertEqual(rows[0]["volume"], 12.0)
 
     def test_rejects_archive_checksum_mismatch(self):
-        blob = self.make_archive("60000,100,102,99,101,12,119999\\n")
+        blob = self.make_archive("60000,100,102,99,101,12,119999\n")
         with patch("backtest_scalping._download_archive", side_effect=[blob, b"0" * 64 + b" archive.zip"]):
             with self.assertRaisesRegex(RuntimeError, "SHA-256 mismatch"):
                 _read_archive_rows("https://example.invalid/archive.zip", 0, 120000)
