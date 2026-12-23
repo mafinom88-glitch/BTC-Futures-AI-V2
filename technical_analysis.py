@@ -106,7 +106,13 @@ def analyze_market_structure(candles, current_price=None, atr=None):
                 abs(a[1] - c[1]) <= shoulder_tol and
                 a[0] < b[0] < c[0]):
             patterns.append("رأس وكتف")
-        elif abs(a[1] - c[1]) <= shoulder_tol and b[0] > a[0] and c[0] > b[0]:
+        # A double top needs two similarly priced outer peaks with a
+        # meaningfully lower intermediate pivot high. Without this valley,
+        # ordinary swing sequences can be mislabeled as a reversal pattern.
+        elif (abs(a[1] - c[1]) <= shoulder_tol and
+              a[0] < b[0] < c[0] and
+              a[1] - b[1] >= atr_value * 0.25 and
+              c[1] - b[1] >= atr_value * 0.25):
             patterns.append("قمتان")
     if len(recent_lows) >= 3:
         a, b, c = recent_lows[-3:]
@@ -116,7 +122,12 @@ def analyze_market_structure(candles, current_price=None, atr=None):
                 abs(a[1] - c[1]) <= bottom_tol and
                 a[0] < b[0] < c[0]):
             patterns.append("رأس وكتف مقلوب")
-        elif abs(a[1] - c[1]) <= bottom_tol and a[0] < b[0] < c[0]:
+        # A double bottom needs two similarly priced outer lows with a
+        # meaningfully higher intermediate pivot low.
+        elif (abs(a[1] - c[1]) <= bottom_tol and
+              a[0] < b[0] < c[0] and
+              b[1] - a[1] >= atr_value * 0.25 and
+              b[1] - c[1] >= atr_value * 0.25):
             patterns.append("قاعان")
 
     # Triangle: converging recent pivot highs and lows.
