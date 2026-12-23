@@ -32,6 +32,14 @@ class MarketStructureTests(unittest.TestCase):
         result = analyze_market_structure(bars, current_price=100, atr=1)
         self.assertIn("رأس وكتف", result["patterns"])
 
+    def test_inverse_head_and_shoulders_is_detected(self):
+        lows = [99, 98, 97, 95, 97, 98, 97, 90, 96,
+                98, 97, 95, 97, 98, 99, 100, 101, 102]
+        bars = [candle(101, 106, low, 101.5) for low in lows]
+        result = analyze_market_structure(bars, current_price=100, atr=1)
+        self.assertIn("رأس وكتف مقلوب", result["patterns"])
+        self.assertGreater(result["score"], 0)
+
     def test_upside_liquidity_sweep_is_bearish(self):
         bars = []
         for i in range(24):
