@@ -115,8 +115,11 @@ def wilson_interval(wins, total, z=1.959963984540054):
     lower = max(0.0, min(1.0, center - margin))
     upper = max(0.0, min(1.0, center + margin))
     # Avoid floating-point artifacts such as 99.99999999999999 at exact bounds.
-    return (0.0 if lower == 0.0 else lower * 100.0,
-            100.0 if upper == 1.0 else upper * 100.0)
+    # The Wilson interval reaches these exact boundaries for all-success
+    # and no-success samples; force them to avoid floating-point round-off.
+    lower_pct = 0.0 if wins == 0 else lower * 100.0
+    upper_pct = 100.0 if wins == total else upper * 100.0
+    return lower_pct, upper_pct
 
 def format_signal_diagnostics(rows):
     """Summarize saved live-signal features against independently matched candle outcomes."""
