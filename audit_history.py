@@ -5,8 +5,8 @@ Usage:
     python audit_history.py
     python audit_history.py --db btc_futures_ai_v2.sqlite3
 
-This evaluates candle direction only. It does not model fees, slippage, entries,
-exits, or trading profitability. It never reads or exports subscriber records.
+This audits candle direction and a hypothetical ATR-based paper execution model.
+It never places orders and never reads or exports subscriber records.
 """
 import argparse
 import csv
