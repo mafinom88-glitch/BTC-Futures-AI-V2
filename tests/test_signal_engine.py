@@ -1,6 +1,19 @@
 import unittest
 
-from signal_engine import candle_fallback, next_preclose_target, resolve_direction
+from signal_engine import candle_fallback, completed_candles, next_preclose_target, resolve_direction
+
+
+class CompletedCandleTests(unittest.TestCase):
+    def test_only_closed_candles_are_returned_in_order(self):
+        candles = [
+            {"close": 10, "closed": True},
+            {"close": 11, "closed": False},
+            {"close": 12, "closed": True},
+            {"close": 13},
+        ]
+        result = completed_candles(candles)
+        self.assertEqual([x["close"] for x in result], [10, 12])
+        self.assertEqual(len(candles), 4)
 
 
 class DirectionTests(unittest.TestCase):
