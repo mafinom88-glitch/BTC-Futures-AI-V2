@@ -604,8 +604,12 @@ def main():
             lines.append(f" walk-forward fold {fold['fold']} test: {json.dumps(fold['test_oos'], ensure_ascii=False)}")
         lines.append(" Fee sensitivity on test_oos (simulated slippage unchanged; gross_bps includes slippage):")
         for fee_bps, values in result["fee_sensitivity_test_oos"].items():
+            expectancy = (
+                f"{values['expectancy_bps']:.2f} bps"
+                if values["expectancy_bps"] is not None else "n/a"
+            )
             lines.append(
-                f"  fee {fee_bps} bps/side: expectancy={values['expectancy_bps']:.2f} bps, "
+                f"  fee {fee_bps} bps/side: expectancy={expectancy}, "
                 f"profit_factor={values['profit_factor']}, net_return={values['net_return_pct']:.2f}%"
             )
     lines += ["", report["warning"], "No strategy should be considered validated unless test_oos expectancy is positive after costs and robust across more periods."]
