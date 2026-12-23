@@ -168,6 +168,38 @@ def format_signal_diagnostics(rows):
             features = {}
         decoded.append((row, features))
 
+    lines += ["", "Decision path (matches the resolver's 0.08 threshold):"]
+    for label, predicate in (
+        ("fallback (|score| < 0.08)", lambda value: value is not None and abs(value) < 0.08),
+        ("composite score (|score| >= 0.08)", lambda value: value is not None and abs(value) >= 0.08),
+    ):
+        group = []
+        for row in decided:
+            try:
+                value = float(row.get("score"))
+            except (TypeError, ValueError):
+                value = None
+            if predicate(value):
+                group.append(row)
+        if group:
+            wins, losses, rate = hit_rate(group)
+            lines.append(f"{label}: n={len(group)}, correct={wins}, incorrect={losses}, hit_rate={rate:.2f}%")
+        else:
+            lines.append(f"{label}: n=0")
+
+    for key, title in (("signal_basis", "Signal selection basis"),
+                       ("confidence", "Descriptive confidence label")):
+        categories = {}
+        for row, features in decoded:
+            value = features.get(key)
+            if value is None or str(value).strip() == "":
+                value = "not_saved"
+            categories.setdefault(str(value), []).append(row)
+        lines += ["", title + ":"]
+        for value, group in sorted(categories.items()):
+            wins, losses, rate = hit_rate(group)
+            lines.append(f"{value}: n={len(group)}, correct={wins}, incorrect={losses}, hit_rate={rate:.2f}%")
+
     lines += ["", "Median saved feature values by outcome (descriptive only):"]
     feature_keys = ("trend5", "trend15", "rsi", "adx", "delta", "ofi", "obi",
                     "structure_score", "relvol", "atr_pct", "oi60", "pullback")
