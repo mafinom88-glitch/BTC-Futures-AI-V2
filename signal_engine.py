@@ -18,6 +18,12 @@ class DirectionalSignal:
     basis: str
 
 
+
+def completed_candles(candles):
+    """Return only fully closed candles, preserving their original order."""
+    return [candle for candle in candles if bool(candle.get("closed", False))]
+
+
 def _sign(value: float, epsilon: float = 1e-12) -> int:
     if value > epsilon:
         return 1
