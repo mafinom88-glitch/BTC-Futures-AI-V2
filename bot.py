@@ -1088,7 +1088,10 @@ def make_arabic_report():
         fallback = {
             "ready": False, "score": score, "fallback": True,
             "reason": "بيانات المؤشرات غير مكتملة؛ استُخدم سجل الشموع",
-            "confidence": signal.confidence, "basis": signal.basis
+            "confidence": signal.confidence,
+            "confidence_label": signal.confidence_label,
+            "signal_basis": signal.basis,
+            "basis": signal.basis
         }
         direction_ar = "صعود 🟢" if direction == "UP" else "هبوط 🔴"
         message = (
