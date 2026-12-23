@@ -19,6 +19,6 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Compile project scripts
-        run: python -m py_compile bot.py audit_history.py signal_engine.py backtest_scalping.py tests/test_signal_engine.py tests/test_backtest_scalping.py tests/test_archive_data.py
+        run: python -m compileall -q .
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
