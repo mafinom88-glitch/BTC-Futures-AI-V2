@@ -90,6 +90,114 @@ def load_predictions(db_path):
         con.close()
 
 
+def format_signal_diagnostics(rows):
+    """Summarize saved live-signal features against independently matched candle outcomes."""
+    decided = [
+        row for row in rows
+        if row.get("audit_outcome") in ("correct", "incorrect")
+        and str(row.get("direction", "")).upper() in ("UP", "DOWN")
+    ]
+    if not decided:
+        return "No closed directional predictions available for diagnostics."
+
+    def hit_rate(group):
+        wins = sum(row["audit_outcome"] == "correct" for row in group)
+        return wins, len(group) - wins, (100.0 * wins / len(group)) if group else None
+
+    lines = [
+        "These are candle-direction diagnostics, not profitability or calibrated probabilities.",
+        f"Evaluated directional signals: {len(decided)}",
+        "",
+        "By predicted direction:",
+    ]
+    for direction in ("UP", "DOWN"):
+        group = [row for row in decided if str(row["direction"]).upper() == direction]
+        wins, losses, rate = hit_rate(group)
+        if group:
+            lines.append(f"{direction}: n={len(group)}, correct={wins}, incorrect={losses}, hit_rate={rate:.2f}%")
+        else:
+            lines.append(f"{direction}: n=0")
+
+    lines += ["", "By absolute heuristic score (not a probability):"]
+    bands = ((0.0, 0.10), (0.10, 0.20), (0.20, 0.30),
+             (0.30, 0.40), (0.40, 0.50), (0.50, float("inf")))
+    for lower, upper in bands:
+        group = []
+        for row in decided:
+            try:
+                value = abs(float(row.get("score")))
+            except (TypeError, ValueError):
+                continue
+            if lower <= value < upper:
+                group.append(row)
+        label = f"{lower:.2f}-{upper:.2f}" if upper != float("inf") else "0.50+"
+        if group:
+            wins, losses, rate = hit_rate(group)
+            lines.append(f"|score| {label}: n={len(group)}, correct={wins}, incorrect={losses}, hit_rate={rate:.2f}%")
+        else:
+            lines.append(f"|score| {label}: n=0")
+
+    strong = []
+    for row in decided:
+        try:
+            score = float(row.get("score"))
+        except (TypeError, ValueError):
+            continue
+        if abs(score) >= 0.08:
+            strong.append((row, score))
+    aligned = sum(
+        (str(row["direction"]).upper() == "UP" and score > 0) or
+        (str(row["direction"]).upper() == "DOWN" and score < 0)
+        for row, score in strong
+    )
+    lines += [
+        "",
+        "Direction/score consistency for |score| >= 0.08:",
+        f"Aligned: {aligned}/{len(strong)}" if strong else "No strong-score rows.",
+    ]
+
+    decoded = []
+    for row in decided:
+        try:
+            features = json.loads(row.get("features_json") or "{}")
+            if not isinstance(features, dict):
+                features = {}
+        except (TypeError, ValueError):
+            features = {}
+        decoded.append((row, features))
+
+    lines += ["", "Median saved feature values by outcome (descriptive only):"]
+    feature_keys = ("trend5", "trend15", "rsi", "adx", "delta", "ofi", "obi",
+                    "structure_score", "relvol", "atr_pct", "oi60", "pullback")
+    for key in feature_keys:
+        groups = []
+        for outcome in ("correct", "incorrect"):
+            values = []
+            for row, features in decoded:
+                value = features.get(key)
+                if row.get("audit_outcome") != outcome or isinstance(value, bool):
+                    continue
+                try:
+                    number = float(value)
+                    if math.isfinite(number):
+                        values.append(number)
+                except (TypeError, ValueError):
+                    continue
+            groups.append(f"{outcome} median={statistics.median(values):.5g} (n={len(values)})"
+                          if values else f"{outcome} median=n/a (n=0)")
+        lines.append(f"{key}: " + " | ".join(groups))
+
+    chronological = sorted(decided, key=lambda row: row.get("target_open_utc", ""))
+    midpoint = len(chronological) // 2
+    lines += ["", "Chronological split (early vs recent; not a formal out-of-sample test):"]
+    for label, group in (("early_half", chronological[:midpoint]),
+                         ("recent_half", chronological[midpoint:])):
+        if group:
+            wins, losses, rate = hit_rate(group)
+            lines.append(f"{label}: n={len(group)}, correct={wins}, incorrect={losses}, hit_rate={rate:.2f}%")
+    return "\\n".join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Audit BTC Futures AI prediction history")
     parser.add_argument("--db", default="btc_futures_ai_v2.sqlite3", help="SQLite database path")
@@ -261,6 +369,11 @@ def main():
         "Use a larger out-of-sample period and account for fees, spread, slippage, and execution.",
     ]
     paper_summary = metrics(paper_trades)
+    lines += [
+        "",
+        "SIGNAL DIAGNOSTICS:",
+        format_signal_diagnostics(output_rows),
+    ]
     lines += [
         "",
         "PAPER EXECUTION MODEL (hypothetical; not real fills):",
