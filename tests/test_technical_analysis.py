@@ -35,7 +35,7 @@ class MarketStructureTests(unittest.TestCase):
     def test_inverse_head_and_shoulders_is_detected(self):
         lows = [99, 98, 97, 95, 97, 98, 97, 90, 96,
                 98, 97, 95, 97, 98, 99, 100, 101, 102]
-        bars = [candle(101, 106 + i * 0.2, low, 101.5) for i, low in enumerate(lows)]
+        bars = [candle(101, 106 - i * 0.2, low, 101.5) for i, low in enumerate(lows)]
         result = analyze_market_structure(bars, current_price=100, atr=1)
         self.assertIn("رأس وكتف مقلوب", result["patterns"])
         self.assertGreater(result["score"], 0)
