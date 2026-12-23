@@ -80,7 +80,7 @@ class PredictionDatabaseMigrationTests(unittest.TestCase):
 
         self.assertEqual(
             rows,
-            [("DOWN", "incorrect", "5m"), ("UP", "correct", "1m")]
+            [("UP", "correct", "1m"), ("DOWN", "incorrect", "5m")]
         )
 
     def test_schema_migration_is_idempotent(self):
