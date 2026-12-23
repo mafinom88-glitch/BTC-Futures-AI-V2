@@ -98,37 +98,74 @@ def analyze_market_structure(candles, current_price=None, atr=None):
     patterns = []
     recent_highs = highs[-6:]
     recent_lows = lows[-6:]
+    shoulder_tol = max(atr_value * 1.25, price * 0.0007)
+    bottom_tol = max(atr_value * 1.25, price * 0.0007)
+
+    # Head-and-shoulders uses three pivot highs: a higher middle head and
+    # two approximately equal shoulders.
     if len(recent_highs) >= 3:
         a, b, c = recent_highs[-3:]
-        shoulder_tol = max(atr_value * 1.25, price * 0.0007)
         if (b[1] > a[1] + atr_value * 0.25 and
                 b[1] > c[1] + atr_value * 0.25 and
                 abs(a[1] - c[1]) <= shoulder_tol and
                 a[0] < b[0] < c[0]):
             patterns.append("رأس وكتف")
-        # A double top needs two similarly priced outer peaks with a
-        # meaningfully lower intermediate pivot high. Without this valley,
-        # ordinary swing sequences can be mislabeled as a reversal pattern.
-        elif (abs(a[1] - c[1]) <= shoulder_tol and
-              a[0] < b[0] < c[0] and
-              a[1] - b[1] >= atr_value * 0.25 and
-              c[1] - b[1] >= atr_value * 0.25):
-            patterns.append("قمتان")
+
+    # A double top is two similar pivot highs separated by a confirmed
+    # pivot low. Reject the shape if an intervening pivot high rises close
+    # to or above the outer peaks (which may instead be a head-and-shoulders).
+    if len(recent_highs) >= 2:
+        first, last = recent_highs[:-1], recent_highs[-1]
+        for a in reversed(first):
+            if abs(a[1] - last[1]) > shoulder_tol:
+                continue
+            if last[0] <= a[0]:
+                continue
+            middle_highs = [x for x in recent_highs
+                            if a[0] < x[0] < last[0]]
+            if any(x[1] > min(a[1], last[1]) - atr_value * 0.25
+                   for x in middle_highs):
+                continue
+            middle_lows = [x for x in lows if a[0] < x[0] < last[0]]
+            if not middle_lows:
+                continue
+            valley = min(x[1] for x in middle_lows)
+            if min(a[1], last[1]) - valley >= atr_value * 0.25:
+                patterns.append("قمتان")
+                break
+
+    # Inverse head-and-shoulders uses three pivot lows: a lower middle head
+    # and two approximately equal shoulders.
     if len(recent_lows) >= 3:
         a, b, c = recent_lows[-3:]
-        bottom_tol = max(atr_value * 1.25, price * 0.0007)
         if (b[1] < a[1] - atr_value * 0.25 and
                 b[1] < c[1] - atr_value * 0.25 and
                 abs(a[1] - c[1]) <= bottom_tol and
                 a[0] < b[0] < c[0]):
             patterns.append("رأس وكتف مقلوب")
-        # A double bottom needs two similarly priced outer lows with a
-        # meaningfully higher intermediate pivot low.
-        elif (abs(a[1] - c[1]) <= bottom_tol and
-              a[0] < b[0] < c[0] and
-              b[1] - a[1] >= atr_value * 0.25 and
-              b[1] - c[1] >= atr_value * 0.25):
-            patterns.append("قاعان")
+
+    # A double bottom is two similar pivot lows separated by a confirmed
+    # pivot high. Reject the shape if an intervening pivot low makes a
+    # materially lower low (the inverse head-and-shoulders case).
+    if len(recent_lows) >= 2:
+        first, last = recent_lows[:-1], recent_lows[-1]
+        for a in reversed(first):
+            if abs(a[1] - last[1]) > bottom_tol:
+                continue
+            if last[0] <= a[0]:
+                continue
+            middle_lows = [x for x in recent_lows
+                           if a[0] < x[0] < last[0]]
+            if any(x[1] < max(a[1], last[1]) + atr_value * 0.25
+                   for x in middle_lows):
+                continue
+            middle_highs = [x for x in highs if a[0] < x[0] < last[0]]
+            if not middle_highs:
+                continue
+            peak = max(x[1] for x in middle_highs)
+            if peak - max(a[1], last[1]) >= atr_value * 0.25:
+                patterns.append("قاعان")
+                break
 
     # Triangle: converging recent pivot highs and lows.
     if len(recent_highs) >= 3 and len(recent_lows) >= 3:
