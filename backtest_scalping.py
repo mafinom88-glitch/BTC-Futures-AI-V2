@@ -455,7 +455,7 @@ def metrics(trades):
         "win_rate_pct": 100.0 * len(wins) / len(trades),
         "net_return_pct": (math.prod(1.0 + x for x in returns) - 1.0) * 100.0,
         "expectancy_bps": sum(returns) / len(returns) * 10_000,
-        "profit_factor": gross_profit / gross_loss if gross_loss else (float("inf") if gross_profit else None),
+        "profit_factor": gross_profit / gross_loss if gross_loss else ("inf" if gross_profit else None),
         "max_drawdown_pct": max_dd * 100.0,
         "avg_win_bps": sum(wins) / len(wins) * 10_000 if wins else None,
         "avg_loss_bps": sum(losses) / len(losses) * 10_000 if losses else None,
@@ -480,6 +480,8 @@ def walk_forward_metrics(trades, n_bars, initial_train_fraction=0.50, test_fract
     start = first_test
     while start < n_bars:
         end = min(n_bars, start + step)
+        if end - start < step * 0.5:
+            break
         train_rows = [x for x in trades if x["index"] < start]
         test_rows = [x for x in trades if start <= x["index"] < end]
         folds.append({
