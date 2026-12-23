@@ -1,0 +1,151 @@
+import json
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from audit_history import format_signal_diagnostics, load_predictions
+
+
+def prediction(direction, score, outcome, features, timestamp):
+    return {
+        "direction": direction,
+        "score": score,
+        "audit_outcome": outcome,
+        "features_json": json.dumps(features),
+        "target_open_utc": timestamp,
+    }
+
+
+class SignalDiagnosticsTests(unittest.TestCase):
+    def test_reports_direction_score_bands_and_feature_medians(self):
+        rows = [
+            prediction("UP", 0.05, "correct", {"trend5": 1, "rsi": 55,
+                       "signal_basis": "trend fallback", "confidence": "low"},
+                       "2026-12-01T00:00:00+00:00"),
+            prediction("DOWN", -0.15, "incorrect", {"trend5": -1, "rsi": 45,
+                       "signal_basis": "composite", "confidence": "medium"},
+                       "2026-12-01T00:05:00+00:00"),
+            prediction("UP", 0.35, "incorrect", {"trend5": -1, "rsi": 48,
+                       "signal_basis": "composite", "confidence": "high"},
+                       "2026-12-01T00:10:00+00:00"),
+            prediction("DOWN", -0.04, "correct", {"trend5": 1, "rsi": 52,
+                       "signal_basis": "candle fallback", "confidence": "low"},
+                       "2026-12-01T00:15:00+00:00"),
+        ]
+
+        report = format_signal_diagnostics(rows)
+
+        self.assertIn("UP: n=2, correct=1, incorrect=1, hit_rate=50.00%", report)
+        self.assertIn("DOWN: n=2, correct=1, incorrect=1, hit_rate=50.00%", report)
+        self.assertIn("|score| 0.00-0.10: n=2, correct=2, incorrect=0, hit_rate=100.00%", report)
+        self.assertIn("|score| 0.10-0.20: n=1, correct=0, incorrect=1, hit_rate=0.00%", report)
+        self.assertIn("fallback (|score| < 0.08): n=2, correct=2, incorrect=0, hit_rate=100.00%", report)
+        self.assertIn("composite score (|score| >= 0.08): n=2, correct=0, incorrect=2, hit_rate=0.00%", report)
+        self.assertIn("trend fallback: n=1, correct=1, incorrect=0", report)
+        self.assertIn("low: n=2, correct=2, incorrect=0", report)
+        self.assertIn("Aligned: 2/2", report)
+        self.assertIn("trend5: correct median=1 (n=2) | incorrect median=-1 (n=2)", report)
+        self.assertIn("early_half: n=2", report)
+        self.assertIn("recent_half: n=2", report)
+
+    def test_ignores_pending_flat_and_invalid_direction_rows(self):
+        rows = [
+            prediction("UP", 0.2, "pending", {"trend5": 1}, "2026-12-01T00:00:00+00:00"),
+            prediction("WAIT", 0.0, "correct", {"trend5": 0}, "2026-12-01T00:05:00+00:00"),
+            prediction("UP", 0.1, "flat", {"trend5": 1}, "2026-12-01T00:10:00+00:00"),
+        ]
+
+        report = format_signal_diagnostics(rows)
+
+        self.assertEqual(
+            report,
+            "No closed directional predictions available for diagnostics."
+        )
+
+    def test_reports_pattern_and_market_structure_event_hit_rates(self):
+        rows = [
+            prediction("UP", 0.2, "correct",
+                       {"patterns": ["قاعان"], "liquidity_sweep": "سحب سيولة أسفل القاع"}, 
+                       "2026-12-01T00:00:00+00:00"),
+            prediction("DOWN", -0.2, "incorrect",
+                       {"patterns": ["قاعان"], "liquidity_sweep": None},
+                       "2026-12-01T00:05:00+00:00"),
+            prediction("DOWN", -0.3, "correct",
+                       {"patterns": [], "breakout": "اختراق هابط", "retest": None},
+                       "2026-12-01T00:10:00+00:00"),
+        ]
+
+        report = format_signal_diagnostics(rows)
+
+        self.assertIn("قاعان: n=2, correct=1, incorrect=1, hit_rate=50.00%", report)
+        self.assertIn("No detected pattern: n=1, correct=1, incorrect=0, hit_rate=100.00%", report)
+        self.assertIn("سحب سيولة أسفل القاع: n=1, correct=1, incorrect=0, hit_rate=100.00%", report)
+        self.assertIn("اختراق هابط: n=1, correct=1, incorrect=0, hit_rate=100.00%", report)
+        self.assertIn("groups can overlap", report)
+
+    def test_handles_malformed_feature_json_and_missing_scores(self):
+        rows = [{
+            "direction": "UP",
+            "score": None,
+            "audit_outcome": "correct",
+            "features_json": "{bad json",
+            "target_open_utc": "2026-12-01T00:00:00+00:00",
+        }]
+
+        report = format_signal_diagnostics(rows)
+
+        self.assertIn("Evaluated directional signals: 1", report)
+        self.assertIn("UP: n=1, correct=1, incorrect=0, hit_rate=100.00%", report)
+        self.assertIn("|score| 0.00-0.10: n=0", report)
+        self.assertIn("No strong-score rows.", report)
+
+
+class PredictionLoadingTests(unittest.TestCase):
+    def _make_database(self, schema, rows=()):
+        temp_dir = tempfile.TemporaryDirectory()
+        path = Path(temp_dir.name) / "predictions.sqlite3"
+        con = sqlite3.connect(path)
+        try:
+            con.execute(schema)
+            con.executemany(
+                "INSERT INTO predictions VALUES (?, ?, ?, ?, ?)"
+                if "timeframe TEXT" in schema else
+                "INSERT INTO predictions VALUES (?, ?, ?, ?)",
+                rows,
+            )
+            con.commit()
+        finally:
+            con.close()
+        self.addCleanup(temp_dir.cleanup)
+        return path
+
+    def test_only_five_minute_predictions_are_loaded(self):
+        path = self._make_database(
+            "CREATE TABLE predictions (target_open_ms INTEGER, created_ms INTEGER, "
+            "direction TEXT, score REAL, timeframe TEXT)",
+            [
+                (300000, 1, "UP", 0.2, "5m"),
+                (60000, 2, "DOWN", -0.1, "1m"),
+                (600000, 3, "DOWN", -0.3, "5m"),
+            ],
+        )
+
+        rows = load_predictions(path)
+
+        self.assertEqual([row["target_open_ms"] for row in rows], [300000, 600000])
+        self.assertTrue(all(row["timeframe"] == "5m" for row in rows))
+
+    def test_refuses_database_without_timeframe_metadata(self):
+        path = self._make_database(
+            "CREATE TABLE predictions (target_open_ms INTEGER, created_ms INTEGER, "
+            "direction TEXT, score REAL)",
+            [(60000, 1, "UP", 0.1)],
+        )
+
+        with self.assertRaisesRegex(RuntimeError, "no timeframe column"):
+            load_predictions(path)
+
+
+if __name__ == "__main__":
+    unittest.main()

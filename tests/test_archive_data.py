@@ -27,6 +27,18 @@ class ArchiveParserTests(unittest.TestCase):
         self.assertEqual(rows[0]["close"], 101.0)
         self.assertEqual(rows[0]["volume"], 12.0)
 
+    def test_rejects_archive_when_checksum_is_missing(self):
+        blob = self.make_archive("60000,100,102,99,101,12,119999\n")
+        with patch("backtest_scalping._download_archive", side_effect=[blob, None]):
+            with self.assertRaisesRegex(RuntimeError, "Missing SHA-256 checksum"):
+                _read_archive_rows("https://example.invalid/archive.zip", 0, 120000)
+
+    def test_rejects_malformed_archive_checksum(self):
+        blob = self.make_archive("60000,100,102,99,101,12,119999\n")
+        with patch("backtest_scalping._download_archive", side_effect=[blob, b"not-a-sha256 checksum.zip"]):
+            with self.assertRaisesRegex(RuntimeError, "Invalid SHA-256 checksum"):
+                _read_archive_rows("https://example.invalid/archive.zip", 0, 120000)
+
     def test_rejects_archive_checksum_mismatch(self):
         blob = self.make_archive("60000,100,102,99,101,12,119999\n")
         with patch("backtest_scalping._download_archive", side_effect=[blob, b"0" * 64 + b" archive.zip"]):
