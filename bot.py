@@ -902,17 +902,17 @@ async def public_market_receiver():
                         )
                         break
 
-                uptime = time.monotonic() - connected_at
-                if not invalidated:
-                    invalidate_depth_stream("socket closed")
-                reconnect_attempt = 0 if uptime >= 60 else reconnect_attempt + 1
-                delay = depth_reconnect_delay(reconnect_attempt)
-                log.warning(
-                    "RAW DEPTH LOOP ENDED: close_code=%r exception=%r "
-                    "received=%s uptime=%.1fs reconnect_in=%.2fs",
-                    ws.close_code, ws.exception(), depth_received, uptime, delay
-                )
-                await asyncio.sleep(delay)
+            uptime = time.monotonic() - connected_at
+            if not invalidated:
+                invalidate_depth_stream("socket closed")
+            reconnect_attempt = 0 if uptime >= 60 else reconnect_attempt + 1
+            delay = depth_reconnect_delay(reconnect_attempt)
+            log.warning(
+                "RAW DEPTH LOOP ENDED: close_code=%r exception=%r "
+                "received=%s uptime=%.1fs reconnect_in=%.2fs",
+                ws.close_code, ws.exception(), depth_received, uptime, delay
+            )
+            await asyncio.sleep(delay)
 
         except asyncio.CancelledError:
             raise
