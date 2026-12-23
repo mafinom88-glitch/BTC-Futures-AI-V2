@@ -27,7 +27,7 @@ class MarketStructureTests(unittest.TestCase):
 
     def test_head_and_shoulders_is_detected_from_confirmed_pivots(self):
         highs = [101, 102, 103, 105, 103, 102, 103, 110, 104,
-                 102, 103, 105, 103, 102, 101, 102, 101, 100]
+                 102, 103, 105, 103, 102, 101, 100, 99, 98]
         bars = [candle(99, h, 95, 99.5) for h in highs]
         result = analyze_market_structure(bars, current_price=100, atr=1)
         self.assertIn("رأس وكتف", result["patterns"])
@@ -57,7 +57,7 @@ class MarketStructureTests(unittest.TestCase):
                 for i in range(30)]
         result = analyze_market_structure(bars, atr=1)
         for key in ("patterns", "support", "resistance", "swing_high",
-                    "swing_low", "sweep", "breakout", "retest", "demand", "supply"):
+                    "swing_low", "sweep", "breakout", "false_breakout", "retest", "demand", "supply"):
             self.assertIn(key, result)
 
 
