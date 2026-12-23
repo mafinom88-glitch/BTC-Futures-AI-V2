@@ -106,11 +106,15 @@ def _read_archive_rows(url, start_ms, end_ms):
         return []
 
     checksum_blob = _download_archive(url + ".CHECKSUM")
-    if checksum_blob:
-        expected = checksum_blob.decode("utf-8", errors="replace").split()[0].lower()
-        actual = hashlib.sha256(blob).hexdigest().lower()
-        if expected != actual:
-            raise RuntimeError(f"SHA-256 mismatch for Binance archive: {url}")
+    if not checksum_blob:
+        raise RuntimeError(f"Missing SHA-256 checksum for Binance archive: {url}")
+    checksum_fields = checksum_blob.decode("utf-8", errors="replace").split()
+    expected = checksum_fields[0].lower() if checksum_fields else ""
+    if len(expected) != 64 or any(char not in "0123456789abcdef" for char in expected):
+        raise RuntimeError(f"Invalid SHA-256 checksum format for Binance archive: {url}")
+    actual = hashlib.sha256(blob).hexdigest().lower()
+    if expected != actual:
+        raise RuntimeError(f"SHA-256 mismatch for Binance archive: {url}")
 
     rows_by_time = {}
     with zipfile.ZipFile(io.BytesIO(blob)) as archive:
