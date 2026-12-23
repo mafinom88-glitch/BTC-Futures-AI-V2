@@ -11,7 +11,9 @@ It never places orders and never reads or exports subscriber records.
 import argparse
 import csv
 import json
+import math
 import sqlite3
+import statistics
 import time
 from collections import Counter
 from datetime import datetime, timezone
@@ -195,7 +197,7 @@ def format_signal_diagnostics(rows):
         if group:
             wins, losses, rate = hit_rate(group)
             lines.append(f"{label}: n={len(group)}, correct={wins}, incorrect={losses}, hit_rate={rate:.2f}%")
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def main():
