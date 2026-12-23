@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 
 import aiohttp
 
-from signal_engine import candle_fallback, next_preclose_target, resolve_direction
+from signal_engine import candle_fallback, completed_candles, next_preclose_target, resolve_direction
 
 # Read simple KEY=VALUE .env file without an additional dependency.
 def load_env_file(path=".env"):
@@ -592,7 +592,11 @@ def calc_features():
         return None
 
     d5 = list(candles_5m)
-    d15 = list(candles_15m)
+    # Higher-timeframe context must use completed 15m bars only. The live
+    # 15m candle can change its EMA relationship before it closes.
+    d15 = completed_candles(candles_15m)
+    if len(d15) < 55:
+        return None
     closes5 = [x["close"] for x in d5]
     closes15 = [x["close"] for x in d15]
     last = d5[-1]
