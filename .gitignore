@@ -16,3 +16,6 @@ audit_*.csv
 audit_*.txt
 BTC_AI_AUDIT.zip
 database_backup_*.sqlite3
+
+# Local research outputs
+backtest_results/
