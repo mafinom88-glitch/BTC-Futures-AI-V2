@@ -98,6 +98,23 @@ def load_predictions(db_path):
         con.close()
 
 
+
+def wilson_interval(wins, total, z=1.959963984540054):
+    """Return a 95% Wilson score interval in percent for a binomial hit rate."""
+    wins = int(wins)
+    total = int(total)
+    if total <= 0 or wins < 0 or wins > total:
+        return None
+    proportion = wins / total
+    z2 = z * z
+    denominator = 1.0 + z2 / total
+    center = (proportion + z2 / (2.0 * total)) / denominator
+    margin = (z * math.sqrt(
+        proportion * (1.0 - proportion) / total + z2 / (4.0 * total * total)
+    )) / denominator
+    return (max(0.0, center - margin) * 100.0,
+            min(1.0, center + margin) * 100.0)
+
 def format_signal_diagnostics(rows):
     """Summarize saved live-signal features against independently matched candle outcomes."""
     decided = [
@@ -112,9 +129,22 @@ def format_signal_diagnostics(rows):
         wins = sum(row["audit_outcome"] == "correct" for row in group)
         return wins, len(group) - wins, (100.0 * wins / len(group)) if group else None
 
+    overall_wins = sum(row["audit_outcome"] == "correct" for row in decided)
+    interval = wilson_interval(overall_wins, len(decided))
+    actual_counts = Counter(
+        (str(row["direction"]).upper()
+         if row["audit_outcome"] == "correct"
+         else ("DOWN" if str(row["direction"]).upper() == "UP" else "UP"))
+        for row in decided
+    )
+    majority_baseline = 100.0 * max(actual_counts.values()) / len(decided)
     lines = [
         "These are candle-direction diagnostics, not profitability or calibrated probabilities.",
         f"Evaluated directional signals: {len(decided)}",
+        f"Overall hit rate: {100.0 * overall_wins / len(decided):.2f}%",
+        f"95% Wilson interval: {interval[0]:.2f}%–{interval[1]:.2f}%",
+        f"Majority-direction baseline on this same sample: {majority_baseline:.2f}%",
+        "The interval reflects sampling uncertainty only; it does not correct for market regime changes or repeated tuning.",
         "",
         "By predicted direction:",
     ]
