@@ -351,6 +351,54 @@ def status_text():
     return "\n".join(lines)
 
 
+def runtime_health_text():
+    now_ms = int(time.time() * 1000)
+    completed_15m = completed_candles(candles_15m)
+    snapshot = {
+        "now_ms": now_ms,
+        "startup_ms": runtime_started_ms,
+        "market_ws_connected": market_ws_connected,
+        "public_ws_connected": public_ws_connected,
+        "market_ws_reconnects": market_ws_reconnects,
+        "public_ws_reconnects": public_ws_reconnects,
+        "last_market_message_ms": last_market_message_ms,
+        "last_agg_trade_ms": last_agg_trade_ms,
+        "last_5m_kline_ms": last_5m_kline_ms,
+        "last_15m_kline_ms": last_15m_kline_ms,
+        "last_mark_update_ms": last_mark_update_ms,
+        "last_oi_update_ms": last_oi_update_ms,
+        "last_depth_event_ms": book_last_event_ms,
+        "book_synced": book_synced,
+        "book_gap_count": book_gap_count,
+        "depth_queue_size": depth_queue.qsize() if depth_queue is not None else 0,
+        "depth_queue_capacity": depth_queue.maxsize if depth_queue is not None else 0,
+        "candles_5m_count": len(candles_5m),
+        "candles_15m_count": len(candles_15m),
+        "trade_samples": len(trade_history),
+        "oi_samples": len(oi_history),
+        "subscriber_count": len(subscribers),
+        "candles_ready": len(candles_5m) >= 60 and len(completed_15m) >= 55,
+    }
+    con = None
+    try:
+        con = database()
+        row = con.execute("""
+            SELECT COUNT(*),
+                   SUM(CASE WHEN outcome IS NULL THEN 1 ELSE 0 END)
+            FROM predictions
+            WHERE timeframe='5m'
+        """).fetchone()
+        snapshot["db_predictions_5m"] = int(row[0] or 0)
+        snapshot["db_pending_5m"] = int(row[1] or 0)
+    except Exception:
+        snapshot["db_error"] = True
+        log.exception("Could not read database health counters")
+    finally:
+        if con is not None:
+            con.close()
+    return format_runtime_health(snapshot)
+
+
 async def telegram_polling():
     offset = None
     while running:
