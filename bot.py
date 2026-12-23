@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 import aiohttp
 
 from signal_engine import candle_fallback, completed_candles, next_preclose_target, resolve_direction
+from stats_report import format_prediction_stats
 from technical_analysis import analyze_market_structure
 
 # Read simple KEY=VALUE .env file without an additional dependency.
@@ -199,52 +200,15 @@ def settle_prediction(candle):
 
 
 def get_stats():
+    # Keep historical 1m records out of the current 5m strategy statistics.
     con = database()
-    total = con.execute(
-        "SELECT COUNT(*) FROM predictions WHERE outcome IS NOT NULL"
-    ).fetchone()[0] or 0
-    correct = con.execute(
-        "SELECT COUNT(*) FROM predictions WHERE outcome='correct'"
-    ).fetchone()[0] or 0
-    incorrect = con.execute(
-        "SELECT COUNT(*) FROM predictions WHERE outcome='incorrect'"
-    ).fetchone()[0] or 0
-    flat = con.execute(
-        "SELECT COUNT(*) FROM predictions WHERE outcome='flat'"
-    ).fetchone()[0] or 0
-    skipped = con.execute(
-        "SELECT COUNT(*) FROM predictions WHERE outcome='skipped'"
-    ).fetchone()[0] or 0
-    up_total = con.execute(
-        "SELECT COUNT(*) FROM predictions WHERE direction='UP' AND outcome IN ('correct','incorrect')"
-    ).fetchone()[0] or 0
-    up_correct = con.execute(
-        "SELECT COUNT(*) FROM predictions WHERE direction='UP' AND outcome='correct'"
-    ).fetchone()[0] or 0
-    down_total = con.execute(
-        "SELECT COUNT(*) FROM predictions WHERE direction='DOWN' AND outcome IN ('correct','incorrect')"
-    ).fetchone()[0] or 0
-    down_correct = con.execute(
-        "SELECT COUNT(*) FROM predictions WHERE direction='DOWN' AND outcome='correct'"
-    ).fetchone()[0] or 0
-    con.close()
-
-    decided = up_total + down_total
-    accuracy = f"{100 * correct / decided:.1f}%" if decided else "غير متاح"
-    up_acc = f"{100 * up_correct / up_total:.1f}%" if up_total else "غير متاح"
-    down_acc = f"{100 * down_correct / down_total:.1f}%" if down_total else "غير متاح"
-
-    return (
-        "📊 إحصائيات BTC Futures AI V2\n"
-        f"التوقعات المحسومة: {total}\n"
-        f"صحيحة: {correct} | خاطئة: {incorrect}\n"
-        f"شموع متعادلة: {flat} | انتظار: {skipped}\n"
-        f"دقة إشارات الصعود والهبوط: {accuracy}\n"
-        f"دقة الصعود: {up_acc} ({up_correct}/{up_total})\n"
-        f"دقة الهبوط: {down_acc} ({down_correct}/{down_total})\n\n"
-        "هذه إحصاءات تشغيلية أولية، وليست اختباراً خارج العينة أو ضماناً للأداء."
-    )
-
+    try:
+        rows = con.execute(
+            "SELECT direction, outcome, timeframe FROM predictions"
+        ).fetchall()
+    finally:
+        con.close()
+    return format_prediction_stats(rows)
 
 # ----------------------------- Telegram --------------------------------
 
