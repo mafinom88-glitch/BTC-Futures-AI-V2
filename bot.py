@@ -138,6 +138,7 @@ def database():
     table_info = list(con.execute("PRAGMA table_info(predictions)"))
     primary_key = [row[1] for row in sorted(table_info, key=lambda item: item[5]) if row[5]]
     if primary_key != ["prediction_id"]:
+        con.execute("BEGIN IMMEDIATE")
         con.execute("""
             CREATE TABLE predictions_v2 (
                 prediction_id INTEGER PRIMARY KEY AUTOINCREMENT,
