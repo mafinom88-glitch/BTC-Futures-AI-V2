@@ -430,7 +430,7 @@ async def telegram_polling():
                         "سأرسل توقعاً واحداً قبل إغلاق كل شمعة 5 دقائق.\n"
                         "كل إشعار سيكون صعوداً أو هبوطاً فقط، مع درجة ثقة وصفية.\n"
                         "لا توجد رسائل انتظار ولا إشعارات بعد الإغلاق.\n\n"
-                        "الأوامر:\n/status الحالة\n/last آخر تقرير\n/stats الإحصائيات\n"
+                        "الأوامر:\n/status الحالة\n/health فحص صحة البيانات\n/last آخر تقرير\n/stats الإحصائيات\n"
                         "/pause إيقاف الإشعارات\n/resume استئناف\n/help المساعدة\n\n"
                         "مهم: لا ينفذ البوت صفقات، ودرجة الثقة ليست احتمالاً إحصائياً معايراً.")
                 elif command == "/pause":
@@ -439,13 +439,15 @@ async def telegram_polling():
                     await send_message(chat_id, "تم إيقاف إشعاراتك. أرسل /resume لاستئنافها.")
                 elif command == "/status":
                     await send_message(chat_id, status_text())
+                elif command in ("/health", "/diag"):
+                    await send_message(chat_id, runtime_health_text())
                 elif command == "/last":
                     await send_message(chat_id, last_message)
                 elif command == "/stats":
                     await send_message(chat_id, get_stats())
                 elif command == "/help":
                     await send_message(chat_id,
-                        "/start اشتراك\n/status حالة الاتصال\n/last آخر تقرير\n"
+                        "/start اشتراك\n/status حالة الاتصال\n/health فحص صحة البيانات\n/last آخر تقرير\n"
                         "/stats الإحصائيات\n/pause إيقاف الإشعارات\n/resume استئناف")
         except asyncio.CancelledError:
             raise
@@ -1336,7 +1338,7 @@ async def five_minute_scheduler():
 # ----------------------------- Main -------------------------------------
 
 async def main():
-    global session, subscribers, depth_queue
+    global session, subscribers, depth_queue, runtime_started_ms
 
     if not TOKEN or "ضع_رمز" in TOKEN or TOKEN.lower().startswith("your_"):
         raise SystemExit(
@@ -1345,6 +1347,7 @@ async def main():
     if SYMBOL != "BTCUSDT":
         raise SystemExit("هذه النسخة مخصصة حصراً للزوج BTCUSDT.")
 
+    runtime_started_ms = int(time.time() * 1000)
     database().close()
     subscribers = load_subscribers()
     depth_queue = asyncio.Queue(maxsize=30000)
