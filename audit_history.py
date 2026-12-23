@@ -81,9 +81,15 @@ def load_predictions(db_path):
         required = {"target_open_ms", "created_ms", "direction", "score"}
         if not required.issubset(columns):
             raise RuntimeError("The predictions table is missing required columns.")
+        if "timeframe" not in columns:
+            raise RuntimeError(
+                "The predictions table has no timeframe column; refusing to treat "
+                "legacy records as 5m. Start bot.py once to apply the database migration, "
+                "then rerun this audit."
+            )
         optional = [name for name in ("outcome", "features_json", "report_text", "timeframe") if name in columns]
         select = ["target_open_ms", "created_ms", "direction", "score"] + optional
-        where = " WHERE timeframe='5m'" if "timeframe" in columns else ""
+        where = " WHERE timeframe='5m'"
         rows = con.execute(
             "SELECT " + ",".join(select) + " FROM predictions" + where + " ORDER BY target_open_ms"
         ).fetchall()
@@ -199,6 +205,54 @@ def format_signal_diagnostics(rows):
         for value, group in sorted(categories.items()):
             wins, losses, rate = hit_rate(group)
             lines.append(f"{value}: n={len(group)}, correct={wins}, incorrect={losses}, hit_rate={rate:.2f}%")
+
+    pattern_groups = {}
+    no_pattern_rows = []
+    for row, features in decoded:
+        patterns = features.get("patterns")
+        if not isinstance(patterns, (list, tuple, set)):
+            continue
+        names = sorted({str(value).strip() for value in patterns if str(value).strip()})
+        if not names:
+            no_pattern_rows.append(row)
+        for name in names:
+            pattern_groups.setdefault(name, []).append(row)
+
+    if pattern_groups or no_pattern_rows:
+        lines += [
+            "",
+            "Technical pattern hit rates (groups can overlap when a signal has multiple patterns):",
+        ]
+        if no_pattern_rows:
+            wins, losses, rate = hit_rate(no_pattern_rows)
+            lines.append(
+                f"No detected pattern: n={len(no_pattern_rows)}, correct={wins}, "
+                f"incorrect={losses}, hit_rate={rate:.2f}%"
+            )
+        for name, group in sorted(pattern_groups.items()):
+            wins, losses, rate = hit_rate(group)
+            lines.append(
+                f"{name}: n={len(group)}, correct={wins}, incorrect={losses}, "
+                f"hit_rate={rate:.2f}%"
+            )
+
+    for key, title in (("liquidity_sweep", "Liquidity-sweep events"),
+                       ("breakout", "Breakout events"),
+                       ("retest", "Retest events")):
+        categories = {}
+        for row, features in decoded:
+            value = features.get(key)
+            if value is None or not str(value).strip():
+                continue
+            categories.setdefault(str(value).strip(), []).append(row)
+        if categories:
+            lines += ["", title + " (observational):"]
+            for value, group in sorted(categories.items()):
+                wins, losses, rate = hit_rate(group)
+                lines.append(
+                    f"{value}: n={len(group)}, correct={wins}, incorrect={losses}, "
+                    f"hit_rate={rate:.2f}%"
+                )
 
     lines += ["", "Median saved feature values by outcome (descriptive only):"]
     feature_keys = ("trend5", "trend15", "rsi", "adx", "delta", "ofi", "obi",
