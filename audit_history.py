@@ -19,6 +19,8 @@ from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from backtest_scalping import metrics, simulate_trade
+
 API = "https://fapi.binance.com/fapi/v1/klines"
 INTERVAL_MS = 300_000
 
@@ -91,7 +93,18 @@ def load_predictions(db_path):
 def main():
     parser = argparse.ArgumentParser(description="Audit BTC Futures AI prediction history")
     parser.add_argument("--db", default="btc_futures_ai_v2.sqlite3", help="SQLite database path")
+    parser.add_argument("--fee-bps", type=float, default=5.0, help="Paper fee per side in bps")
+    parser.add_argument("--slippage-bps", type=float, default=1.0, help="Paper slippage per side in bps")
+    parser.add_argument("--stop-atr", type=float, default=0.8, help="Paper stop distance in ATR")
+    parser.add_argument("--target-atr", type=float, default=1.2, help="Paper target distance in ATR")
+    parser.add_argument("--max-hold", type=int, default=3, help="Maximum paper holding candles (1-3)")
     args = parser.parse_args()
+    if not 1 <= args.max_hold <= 3:
+        raise SystemExit("--max-hold must be between 1 and 3.")
+    if not 0 <= args.fee_bps <= 100 or not 0 <= args.slippage_bps <= 100:
+        raise SystemExit("Fee and slippage must be between 0 and 100 bps per side.")
+    if args.stop_atr <= 0 or args.target_atr <= 0:
+        raise SystemExit("ATR stop and target multipliers must be positive.")
     db_path = Path(args.db)
     if not db_path.is_file():
         raise SystemExit(f"Database not found: {db_path}")
@@ -107,13 +120,15 @@ def main():
     candles = {}
     if closed_targets:
         print("Fetching matching BTCUSDT USD-M Futures 5m candles from Binance...")
-        candles = fetch_klines(min(closed_targets), max(closed_targets))
+        end_needed = max(closed_targets) + (args.max_hold - 1) * INTERVAL_MS
+        candles = fetch_klines(min(closed_targets), min(end_needed, now_ms))
     else:
         print("No prediction target candle has closed yet; skipping Binance history request.")
 
     output_rows = []
     counts = Counter()
     feature_values = {}
+    paper_trades = []
     for row in predictions:
         target = int(row["target_open_ms"])
         candle = candles.get(target)
@@ -130,6 +145,10 @@ def main():
         actual = ""
         outcome = "pending" if not closed else "missing_candle"
         change_pct = ""
+        paper_trade_net_bps = ""
+        paper_exit_reason = ""
+        paper_hold_bars = ""
+        paper_status = "pending"
         if closed:
             actual = "UP" if candle["close"] > candle["open"] else (
                 "DOWN" if candle["close"] < candle["open"] else "FLAT"
@@ -141,6 +160,41 @@ def main():
                 outcome = "skipped"
             else:
                 outcome = "correct" if direction == actual else "incorrect"
+
+            if target + args.max_hold * INTERVAL_MS <= now_ms:
+                future = [candles.get(target + i * INTERVAL_MS) for i in range(args.max_hold)]
+                if all(bar and bar["close_time"] <= now_ms for bar in future):
+                    try:
+                        price = float(features.get("price") or 0.0)
+                        atr_pct = float(features.get("atr_pct") or 0.0)
+                        atr_abs = price * atr_pct / 100.0 if price > 0 and atr_pct > 0 else 0.0
+                        direction_sign = 1 if direction == "UP" else (-1 if direction == "DOWN" else 0)
+                        if direction_sign and atr_abs > 0 and features.get("ready") is not False:
+                            trade = simulate_trade(
+                                direction_sign, future[0], future, atr_abs,
+                                fee_bps=args.fee_bps, slippage_bps=args.slippage_bps,
+                                stop_atr=args.stop_atr, target_atr=args.target_atr,
+                                max_hold=args.max_hold,
+                            )
+                            if trade:
+                                paper_trade_net_bps = trade["net_return"] * 10_000
+                                paper_exit_reason = trade["exit_reason"]
+                                paper_hold_bars = trade["hold_bars"]
+                                paper_status = "evaluated"
+                                paper_trades.append({
+                                    "net_return": trade["net_return"],
+                                    "exit_reason": trade["exit_reason"],
+                                })
+                            else:
+                                paper_status = "not_evaluable"
+                        else:
+                            paper_status = "missing_atr_or_direction"
+                    except (TypeError, ValueError):
+                        paper_status = "invalid_features"
+                else:
+                    paper_status = "future_candles_missing"
+            else:
+                paper_status = "holding_window_pending"
 
         counts[outcome] += 1
         for key, value in features.items():
@@ -159,6 +213,10 @@ def main():
             "binance_high": candle["high"] if closed else "",
             "binance_low": candle["low"] if closed else "",
             "binance_close": candle["close"] if closed else "",
+            "paper_trade_status": paper_status,
+            "paper_trade_net_bps": paper_trade_net_bps,
+            "paper_exit_reason": paper_exit_reason,
+            "paper_hold_bars": paper_hold_bars,
             "features_json": json.dumps(features, ensure_ascii=False, sort_keys=True),
             "report_text": row.get("report_text") or "",
         })
@@ -201,6 +259,20 @@ def main():
         "Interpretation: directional hit rate is candle-color accuracy only.",
         "It is not trading profitability, calibrated probability, or proof of predictive edge.",
         "Use a larger out-of-sample period and account for fees, spread, slippage, and execution.",
+    ]
+    paper_summary = metrics(paper_trades)
+    lines += [
+        "",
+        "PAPER EXECUTION MODEL (hypothetical; not real fills):",
+        f"Paper trades evaluated: {paper_summary['trades']}",
+        f"Fee/side: {args.fee_bps:.2f} bps | slippage/side: {args.slippage_bps:.2f} bps",
+        f"Stop: {args.stop_atr:.2f} ATR | target: {args.target_atr:.2f} ATR | max hold: {args.max_hold} candles",
+        f"Paper win rate: {paper_summary['win_rate_pct']:.2f}%" if paper_summary["win_rate_pct"] is not None else "Paper win rate: unavailable",
+        f"Paper expectancy: {paper_summary['expectancy_bps']:.2f} bps/trade" if paper_summary["expectancy_bps"] is not None else "Paper expectancy: unavailable",
+        f"Paper profit factor: {paper_summary['profit_factor']}",
+        f"Paper max drawdown: {paper_summary['max_drawdown_pct']:.2f}%",
+        f"Paper compounded return: {paper_summary['net_return_pct']:.2f}%",
+        "This paper model uses candle OHLC and fixed cost assumptions; it is not evidence of live execution quality.",
     ]
     summary = "\n".join(lines) + "\n"
     Path("audit_summary.txt").write_text(summary, encoding="utf-8")
