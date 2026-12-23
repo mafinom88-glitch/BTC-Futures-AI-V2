@@ -11,6 +11,7 @@ All entries/exits are taker-like by default. Funding is not modeled because
 the maximum holding period is short; inspect actual funding if extending it.
 """
 import argparse
+import bisect
 import csv
 import hashlib
 import io
@@ -388,6 +389,7 @@ def simulate_trade(direction, entry_bar, future_bars, atr_value,
 def run_strategy(strategy, bars, minute_rows, fee_bps, slippage_bps):
     minute_map = {x["t"]: x for x in minute_rows}
     history15_all = aggregate_closed_15m(bars)
+    history15_times = [x["t"] for x in history15_all]
     trades = []
     next_free_index = 0
     for target_i in range(61, len(bars) - 3):
@@ -397,8 +399,17 @@ def run_strategy(strategy, bars, minute_rows, fee_bps, slippage_bps):
         # At target_open-5s, only the first four 1m bars of the prior 5m
         # interval are guaranteed complete. Exclude its final minute.
         partial = partial_5m_before_close(minute_map, target_open)
-        history = bars[:target_i - 1]
-        history15 = [x for x in history15_all if x["t"] + 900_000 <= target_open - FIVE_MS]
+        history_start = max(0, target_i - 151)
+        history = bars[history_start:target_i - 1]
+        if partial is None or not history or history[-1]["t"] != partial["t"] - FIVE_MS:
+            continue
+        # Never calculate indicators across missing 5m candles.
+        if any(history[j]["t"] - history[j - 1]["t"] != FIVE_MS
+               for j in range(1, len(history))):
+            continue
+        cutoff_15m = target_open - FIVE_MS - 900_000
+        history15_end = bisect.bisect_right(history15_times, cutoff_15m)
+        history15 = history15_all[max(0, history15_end - 120):history15_end]
         direction = compute_signal(strategy, history, partial, history15)
         if direction == 0:
             continue
@@ -505,9 +516,15 @@ def main():
         raise SystemExit(f"Not enough contiguous 5m history: {len(bars)} bars.")
     outdir = Path(args.out)
     outdir.mkdir(parents=True, exist_ok=True)
+    missing_5m = sum(max(0, (bars[i]["t"] - bars[i - 1]["t"]) // FIVE_MS - 1)
+                     for i in range(1, len(bars)))
+    expected_5m = (bars[-1]["t"] - bars[0]["t"]) // FIVE_MS + 1
+    coverage_pct = 100.0 * len(bars) / expected_5m if expected_5m else 0.0
     report = {
         "symbol": "BTCUSDT", "market": "Binance USD-M perpetual",
         "data_source": DATA_SOURCE,
+        "missing_5m_intervals": missing_5m,
+        "five_minute_coverage_pct": coverage_pct,
         "signal_timing": "5 seconds before target 5m open; last 1m candle excluded",
         "entry": "target 5m open with adverse slippage",
         "exit": "0.8 ATR stop / 1.2 ATR target / max 3 bars; stop wins same-bar collision",
