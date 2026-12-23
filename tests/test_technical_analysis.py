@@ -1,6 +1,6 @@
 import unittest
 
-from technical_analysis import analyze_market_structure
+from technical_analysis import _pivots, analyze_market_structure
 
 
 def candle(open_price, high, low, close):
@@ -12,6 +12,24 @@ class MarketStructureTests(unittest.TestCase):
         result = analyze_market_structure([candle(10, 11, 9, 10)] * 8)
         self.assertFalse(result["ready"])
         self.assertEqual(result["score"], 0.0)
+
+    def test_equal_high_plateau_produces_one_confirmed_pivot(self):
+        highs = [100, 101, 103, 103, 103, 102, 101, 102, 100, 99, 98]
+        bars = [candle(100, high, 80 - i, 99) for i, high in enumerate(highs)]
+
+        pivot_highs, _ = _pivots(bars)
+
+        plateau_pivots = [item for item in pivot_highs if item[1] == 103]
+        self.assertEqual(plateau_pivots, [(4, 103)])
+
+    def test_equal_low_plateau_produces_one_confirmed_pivot(self):
+        lows = [100, 99, 97, 97, 97, 98, 99, 100, 101, 102, 103]
+        bars = [candle(100, 120 + i, low, 101) for i, low in enumerate(lows)]
+
+        _, pivot_lows = _pivots(bars)
+
+        plateau_pivots = [item for item in pivot_lows if item[1] == 97]
+        self.assertEqual(plateau_pivots, [(4, 97)])
 
     def test_support_resistance_and_swings_are_returned(self):
         prices = [100, 103, 101, 105, 102, 104, 100, 103, 101, 106,
