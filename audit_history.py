@@ -112,8 +112,11 @@ def wilson_interval(wins, total, z=1.959963984540054):
     margin = (z * math.sqrt(
         proportion * (1.0 - proportion) / total + z2 / (4.0 * total * total)
     )) / denominator
-    return (max(0.0, center - margin) * 100.0,
-            min(1.0, center + margin) * 100.0)
+    lower = max(0.0, min(1.0, center - margin))
+    upper = max(0.0, min(1.0, center + margin))
+    # Avoid floating-point artifacts such as 99.99999999999999 at exact bounds.
+    return (0.0 if lower == 0.0 else lower * 100.0,
+            100.0 if upper == 1.0 else upper * 100.0)
 
 def format_signal_diagnostics(rows):
     """Summarize saved live-signal features against independently matched candle outcomes."""
