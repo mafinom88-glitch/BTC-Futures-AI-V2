@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 
 import aiohttp
 
-from signal_engine import candle_fallback, resolve_direction
+from signal_engine import candle_fallback, next_preclose_target, resolve_direction
 
 # Read simple KEY=VALUE .env file without an additional dependency.
 def load_env_file(path=".env"):
