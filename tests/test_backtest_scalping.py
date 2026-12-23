@@ -69,6 +69,10 @@ class ExecutionModelTests(unittest.TestCase):
         self.assertAlmostEqual(result["win_rate_pct"], 200 / 3)
         self.assertGreater(result["max_drawdown_pct"], 0)
 
+    def test_profit_factor_is_json_safe_when_there_are_no_losses(self):
+        result = metrics([{"net_return": 0.01}, {"net_return": 0.02}])
+        self.assertEqual(result["profit_factor"], "inf")
+
     def test_walk_forward_windows_are_chronological_and_non_overlapping(self):
         trades = [{"index": i, "net_return": 0.001} for i in range(100)]
         folds = walk_forward_metrics(trades, 100, 0.5, 0.2)
