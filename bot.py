@@ -14,6 +14,7 @@ import json
 import logging
 import math
 import os
+import random
 import sqlite3
 import time
 from collections import deque
@@ -793,17 +794,78 @@ def apply_depth_event(event, first=False):
     book_last_event_ms = int(event.get("_received_ms", time.time() * 1000))
 
 
+def depth_reconnect_base_delay(attempt):
+    """Exponential reconnect backoff, capped to avoid long recovery delays."""
+    attempt = max(0, min(5, int(attempt)))
+    return min(30.0, 2.0 ** attempt)
+
+
+def depth_reconnect_delay(attempt):
+    """Add bounded jitter so repeated reconnects do not synchronize."""
+    base = depth_reconnect_base_delay(attempt)
+    return min(30.0, base + random.uniform(0.0, min(1.0, base * 0.25)))
+
+
+def invalidate_depth_stream(reason):
+    """Immediately make depth-derived features unavailable and wake the book worker."""
+    global book_synced
+
+    book_synced = False
+    ofi_history.clear()
+
+    if depth_queue is None:
+        return
+
+    # None is an internal control marker; depth payloads are always dictionaries.
+    try:
+        depth_queue.put_nowait(None)
+    except asyncio.QueueFull:
+        # A full queue means its continuity cannot be trusted. Drop it and force
+        # the synchronizer to rebuild from a fresh REST snapshot.
+        dropped = 0
+        while True:
+            try:
+                depth_queue.get_nowait()
+                dropped += 1
+            except asyncio.QueueEmpty:
+                break
+        depth_queue.put_nowait(None)
+        log.warning(
+            "Depth queue cleared after overflow: dropped=%s reason=%s",
+            dropped, reason
+        )
+
+
+def require_depth_event(event):
+    if event is None:
+        raise RuntimeError("Depth stream disconnected; order-book resync required")
+    return event
+
+
 async def public_market_receiver():
     # Dedicated raw depth stream; bookTicker disabled.
+    # Binance sends server pings; aiohttp autoping replies to them. Client
+    # heartbeat also detects half-open mobile/network connections promptly.
     url = f"wss://fstream.binance.com/public/ws/{SYMBOL.lower()}@depth@100ms"
+    reconnect_attempt = 0
 
     while running:
+        connected_at = time.monotonic()
+        depth_received = 0
+        invalidated = False
+
         try:
-            depth_received = 0
             async with session.ws_connect(
-                url, heartbeat=None, receive_timeout=60
+                url,
+                heartbeat=30,
+                receive_timeout=90,
+                autoping=True,
+                autoclose=True
             ) as ws:
-                log.info("Connected to Binance RAW depth stream")
+                log.info(
+                    "Connected to Binance RAW depth stream "
+                    "(heartbeat=30s, receive_timeout=90s)"
+                )
 
                 async for msg in ws:
                     if msg.type == aiohttp.WSMsgType.TEXT:
@@ -823,29 +885,50 @@ async def public_market_receiver():
                                 try:
                                     depth_queue.put_nowait(data)
                                 except asyncio.QueueFull:
-                                    log.error("Depth queue full; order book must resync")
+                                    log.error(
+                                        "Depth queue full; invalidating stream and reconnecting"
+                                    )
+                                    invalidate_depth_stream("queue full")
+                                    invalidated = True
+                                    break
 
                         except Exception:
                             log.exception("Error parsing RAW depth message")
 
                     elif msg.type in (aiohttp.WSMsgType.ERROR, aiohttp.WSMsgType.CLOSED):
-                        log.error(
+                        log.warning(
                             "RAW DEPTH TERMINATED: type=%s code=%r exception=%r",
                             msg.type, ws.close_code, ws.exception()
                         )
                         break
 
-                log.warning(
-                    "RAW DEPTH LOOP ENDED: close_code=%r exception=%r received=%s",
-                    ws.close_code, ws.exception(), depth_received
-                )
+            uptime = time.monotonic() - connected_at
+            if not invalidated:
+                invalidate_depth_stream("socket closed")
+            reconnect_attempt = 0 if uptime >= 60 else reconnect_attempt + 1
+            delay = depth_reconnect_delay(reconnect_attempt)
+            log.warning(
+                "RAW DEPTH LOOP ENDED: close_code=%r exception=%r "
+                "received=%s uptime=%.1fs reconnect_in=%.2fs",
+                ws.close_code, ws.exception(), depth_received, uptime, delay
+            )
+            await asyncio.sleep(delay)
 
         except asyncio.CancelledError:
             raise
-        except Exception:
-            log.exception("RAW depth disconnected; reconnecting")
-
-        await asyncio.sleep(3)
+        except Exception as exc:
+            uptime = time.monotonic() - connected_at
+            if not invalidated:
+                invalidate_depth_stream("connection error")
+            reconnect_attempt = 0 if uptime >= 60 else reconnect_attempt + 1
+            delay = depth_reconnect_delay(reconnect_attempt)
+            log.warning(
+                "RAW depth connection error: %s: %s "
+                "received=%s uptime=%.1fs reconnect_in=%.2fs",
+                type(exc).__name__, str(exc) or "No error details",
+                depth_received, uptime, delay
+            )
+            await asyncio.sleep(delay)
 
 
 async def sync_local_order_book():
@@ -862,7 +945,9 @@ async def sync_local_order_book():
             log.info("Waiting for depth stream before snapshot")
 
             # Start buffering before requesting the REST snapshot.
-            first = await asyncio.wait_for(depth_queue.get(), timeout=20)
+            first = require_depth_event(
+                await asyncio.wait_for(depth_queue.get(), timeout=20)
+            )
             buffered.append(first)
 
             synchronized = False
@@ -874,7 +959,8 @@ async def sync_local_order_book():
                 # Collect events received while REST was responding.
                 while True:
                     try:
-                        buffered.append(depth_queue.get_nowait())
+                        event = depth_queue.get_nowait()
+                        buffered.append(require_depth_event(event))
                     except asyncio.QueueEmpty:
                         break
 
@@ -903,8 +989,8 @@ async def sync_local_order_book():
                         await asyncio.sleep(0.25)
                         continue
 
-                    event = await asyncio.wait_for(
-                        depth_queue.get(), timeout=15
+                    event = require_depth_event(
+                        await asyncio.wait_for(depth_queue.get(), timeout=15)
                     )
                     buffered.append(event)
                     continue
@@ -951,8 +1037,8 @@ async def sync_local_order_book():
 
             # Continue applying live events.
             while running and book_synced:
-                event = await asyncio.wait_for(
-                    depth_queue.get(), timeout=30
+                event = require_depth_event(
+                    await asyncio.wait_for(depth_queue.get(), timeout=30)
                 )
                 final_id = int(event["u"])
 
