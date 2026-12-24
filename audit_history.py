@@ -102,7 +102,7 @@ def load_predictions(db_path):
         select = ["target_open_ms", "created_ms", "direction", "score"] + optional
         where = " WHERE timeframe='5m'"
         rows = con.execute(
-            "SELECT " + ",".join(select) + " FROM predictions" + where + " ORDER BY target_open_ms"
+            "SELECT " + ",".join(select) + " FROM predictions" + where + " ORDER BY target_open_ms, created_ms"
         ).fetchall()
         return [dict(zip(select, row)) for row in rows]
     finally:
