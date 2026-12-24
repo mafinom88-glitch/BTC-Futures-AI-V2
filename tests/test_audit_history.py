@@ -201,6 +201,94 @@ class PredictionLoadingTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "no timeframe column"):
             load_predictions(path)
 
+class AuditMainIntegrationTests(unittest.TestCase):
+    def test_main_report_excludes_late_rows_and_skips_overlapping_paper_entry(self):
+        import csv
+        import io
+        import os
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+
+        import audit_history
+
+        target = 300_000
+        later_target = target + INTERVAL_MS
+        features = json.dumps({
+            "price": 100.0,
+            "atr_pct": 1.0,
+            "ready": True,
+        })
+        predictions = [
+            {
+                "target_open_ms": target,
+                "created_ms": target - 1_000,
+                "direction": "UP",
+                "score": 0.2,
+                "features_json": features,
+                "report_text": "",
+            },
+            {
+                "target_open_ms": target,
+                "created_ms": target - 2_000,
+                "direction": "DOWN",
+                "score": -0.2,
+                "features_json": features,
+                "report_text": "",
+            },
+            {
+                "target_open_ms": later_target,
+                "created_ms": later_target,
+                "direction": "UP",
+                "score": 0.3,
+                "features_json": features,
+                "report_text": "",
+            },
+        ]
+        candle = {
+            "open": 100.0,
+            "high": 100.2,
+            "low": 99.8,
+            "close": 100.0,
+            "close_time": later_target + INTERVAL_MS - 1,
+        }
+        candles = {target: candle, later_target: candle}
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            previous_cwd = Path.cwd()
+            try:
+                os.chdir(temp_dir)
+                output = io.StringIO()
+                with patch("sys.argv", [
+                    "audit_history.py", "--db", "unused.sqlite3", "--max-hold", "1",
+                    "--fee-bps", "0", "--slippage-bps", "0",
+                ]), patch.object(audit_history, "load_predictions", return_value=predictions), \
+                     patch.object(audit_history, "fetch_klines", return_value=candles), \
+                     patch.object(audit_history.time, "time", return_value=3_000), \
+                     redirect_stdout(output):
+                    audit_history.main()
+
+                with Path("audit_joined.csv").open(
+                    newline="", encoding="utf-8-sig"
+                ) as handle:
+                    audited = list(csv.DictReader(handle))
+                summary = Path("audit_summary.txt").read_text(encoding="utf-8")
+
+                self.assertEqual(
+                    [row["paper_trade_status"] for row in audited],
+                    ["evaluated", "overlap_skipped", "late_prediction_excluded"],
+                )
+                self.assertEqual(
+                    [row["audit_outcome"] for row in audited],
+                    ["correct", "incorrect", "late_prediction"],
+                )
+                self.assertIn("Directional predictions evaluated: 2", summary)
+                self.assertIn("Late/at-open predictions excluded from hit rate: 1", summary)
+                self.assertIn("Paper trades evaluated (non-overlapping): 1", summary)
+                self.assertIn("Paper entries skipped due to overlap: 1", summary)
+                self.assertIn("Late predictions excluded from paper execution: 1", summary)
+            finally:
+                os.chdir(previous_cwd)
+
 
 if __name__ == "__main__":
     unittest.main()
