@@ -248,7 +248,7 @@ class AuditMainIntegrationTests(unittest.TestCase):
             "open": 100.0,
             "high": 100.2,
             "low": 99.8,
-            "close": 100.0,
+            "close": 100.1,
             "close_time": later_target + INTERVAL_MS - 1,
         }
         candles = {target: candle, later_target: candle}
