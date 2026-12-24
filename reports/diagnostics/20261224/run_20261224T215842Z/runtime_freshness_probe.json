@@ -1,0 +1,38 @@
+{
+  "generated_at_utc": "2026-12-24T21:58:42.414502+00:00",
+  "checks": {
+    "bot_process_visible": false,
+    "bot_process_matches": [],
+    "health_file_exists": true,
+    "health_generated_at_utc": "2026-12-24T21:13:10.249116+00:00",
+    "health_timestamp_age_seconds": 2732.2,
+    "health_file_mtime_age_seconds": 2732.1,
+    "health_book_synced": false,
+    "health_book_update_age_seconds": 397.0,
+    "health_depth_message_age_seconds": 4.8,
+    "sqlite_integrity": "ok",
+    "sqlite_tables": [
+      "predictions",
+      "sqlite_sequence",
+      "subscribers"
+    ],
+    "prediction_row_count": 504,
+    "prediction_columns": [
+      "prediction_id",
+      "target_open_ms",
+      "created_ms",
+      "direction",
+      "score",
+      "outcome",
+      "target_open",
+      "target_close",
+      "settled_ms",
+      "features_json",
+      "report_text",
+      "timeframe"
+    ]
+  },
+  "warnings": [
+    "Runtime health timestamp is older than 120 seconds."
+  ]
+}
