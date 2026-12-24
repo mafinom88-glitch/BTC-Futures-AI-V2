@@ -97,6 +97,26 @@ class ErrorDiagnosticTests(unittest.TestCase):
             self.assertEqual(len(wrong), 2)
             self.assertEqual(wrong[1]["decision_path"], "fallback")
             self.assertIn("move_size", wrong[1])
+            self.assertEqual(
+                wrong[1]["resolver_fallback_stage"],
+                "trend_momentum (legacy; component values not saved)"
+            )
+
+    def test_prefers_saved_resolver_trace_over_legacy_score_inference(self):
+        features = {
+            "resolver_decision_path": "fallback",
+            "resolver_fallback_stage": "forced_up_no_direction",
+            "resolver_fallback_score": 0.0,
+            "signal_basis": "new diagnostic trace",
+        }
+        row = {
+            "direction": "UP",
+            "score_num": 0.0,
+            "features": features,
+        }
+        from analyze_prediction_errors import categorical_value
+        self.assertEqual(categorical_value(row, "decision_path"), "fallback")
+        self.assertEqual(categorical_value(row, "fallback_stage"), "forced_up_no_direction")
 
     def test_refuses_overwrite_and_preserves_input(self):
         with tempfile.TemporaryDirectory() as folder:
