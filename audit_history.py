@@ -325,8 +325,14 @@ def main():
     counts = Counter()
     feature_values = {}
     paper_trades = []
+    paper_busy_until_ms = 0
+    timing_counts = Counter()
     for row in predictions:
         target = int(row["target_open_ms"])
+        created_ms = int(row["created_ms"])
+        timely = created_ms < target
+        lead_seconds = (target - created_ms) / 1000.0
+        timing_counts["timely" if timely else "late_or_at_open"] += 1
         candle = candles.get(target)
         direction = str(row["direction"]).upper()
         features = {}
@@ -350,14 +356,20 @@ def main():
                 "DOWN" if candle["close"] < candle["open"] else "FLAT"
             )
             change_pct = (candle["close"] / candle["open"] - 1.0) * 100 if candle["open"] else ""
-            if actual == "FLAT":
+            if not timely:
+                # A signal saved at or after its target candle opened cannot be
+                # treated as a genuine pre-open prediction.
+                outcome = "late_prediction"
+            elif actual == "FLAT":
                 outcome = "flat"
             elif direction == "WAIT":
                 outcome = "skipped"
             else:
                 outcome = "correct" if direction == actual else "incorrect"
 
-            if target + args.max_hold * INTERVAL_MS <= now_ms:
+            if not timely:
+                paper_status = "late_prediction_excluded"
+            elif target + args.max_hold * INTERVAL_MS <= now_ms:
                 future = [candles.get(target + i * INTERVAL_MS) for i in range(args.max_hold)]
                 if all(bar and bar["close_time"] <= now_ms for bar in future):
                     try:
@@ -366,21 +378,25 @@ def main():
                         atr_abs = price * atr_pct / 100.0 if price > 0 and atr_pct > 0 else 0.0
                         direction_sign = 1 if direction == "UP" else (-1 if direction == "DOWN" else 0)
                         if direction_sign and atr_abs > 0 and features.get("ready") is not False:
-                            trade = simulate_trade(
-                                direction_sign, future[0], future, atr_abs,
-                                fee_bps=args.fee_bps, slippage_bps=args.slippage_bps,
-                                stop_atr=args.stop_atr, target_atr=args.target_atr,
-                                max_hold=args.max_hold,
-                            )
-                            if trade:
-                                paper_trade_net_bps = trade["net_return"] * 10_000
-                                paper_exit_reason = trade["exit_reason"]
-                                paper_hold_bars = trade["hold_bars"]
-                                paper_status = "evaluated"
-                                paper_trades.append({
-                                    "net_return": trade["net_return"],
-                                    "exit_reason": trade["exit_reason"],
-                                })
+                            if target < paper_busy_until_ms:
+                                paper_status = "overlap_skipped"
+                            else:
+                                trade = simulate_trade(
+                                    direction_sign, future[0], future, atr_abs,
+                                    fee_bps=args.fee_bps, slippage_bps=args.slippage_bps,
+                                    stop_atr=args.stop_atr, target_atr=args.target_atr,
+                                    max_hold=args.max_hold,
+                                )
+                                if trade:
+                                    paper_trade_net_bps = trade["net_return"] * 10_000
+                                    paper_exit_reason = trade["exit_reason"]
+                                    paper_hold_bars = trade["hold_bars"]
+                                    paper_status = "evaluated"
+                                    paper_busy_until_ms = target + trade["hold_bars"] * INTERVAL_MS
+                                    paper_trades.append({
+                                        "net_return": trade["net_return"],
+                                        "exit_reason": trade["exit_reason"],
+                                    })
                             else:
                                 paper_status = "not_evaluable"
                         else:
@@ -399,7 +415,9 @@ def main():
 
         output_rows.append({
             "target_open_utc": datetime.fromtimestamp(target / 1000, timezone.utc).isoformat(),
-            "created_utc": datetime.fromtimestamp(int(row["created_ms"]) / 1000, timezone.utc).isoformat(),
+            "created_utc": datetime.fromtimestamp(created_ms / 1000, timezone.utc).isoformat(),
+            "prediction_timing": "timely" if timely else "late_or_at_open",
+            "prediction_lead_seconds": lead_seconds,
             "direction": direction,
             "score": row.get("score"),
             "actual_candle": actual,
@@ -444,6 +462,8 @@ def main():
         f"Skipped WAIT: {counts['skipped']}",
         f"Missing Binance candles: {counts['missing_candle']}",
         f"Pending candles: {counts['pending']}",
+        f"Timely predictions (created before target open): {timing_counts['timely']}",
+        f"Late/at-open predictions excluded from hit rate: {timing_counts['late_or_at_open']}",
         "",
         "Numeric feature averages (only for records where the feature was saved):",
     ]
