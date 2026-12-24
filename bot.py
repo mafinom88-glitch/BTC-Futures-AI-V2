@@ -25,6 +25,7 @@ import aiohttp
 from signal_engine import candle_fallback, completed_candles, next_preclose_target, resolve_direction
 from stats_report import format_prediction_stats
 from technical_analysis import analyze_market_structure
+from auto_diagnostics import run_diagnostics
 
 # Read simple KEY=VALUE .env file without an additional dependency.
 def load_env_file(path=".env"):
@@ -47,6 +48,9 @@ PUBLIC_WS = "wss://fstream.binance.com/public/stream"
 MARKET_WS = "wss://fstream.binance.com/market/stream"
 ALERT_BEFORE_CLOSE = max(1, min(15, int(os.getenv("ALERT_BEFORE_CLOSE_SECONDS", "5"))))
 DB_PATH = os.getenv("DB_PATH", "btc_futures_ai_v2.sqlite3")
+RUNTIME_HEALTH_PATH = os.getenv("RUNTIME_HEALTH_PATH", "runtime_health.json")
+AUTO_DIAGNOSTICS_ENABLED = os.getenv("AUTO_DIAGNOSTICS_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
+AUTO_DIAGNOSTICS_INTERVAL_SECONDS = max(300, int(os.getenv("AUTO_DIAGNOSTICS_INTERVAL_SECONDS", "1800")))
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO"),
@@ -94,6 +98,101 @@ mark_data = {
 last_message = "لم يصدر تقرير بعد."
 last_signal_target = None
 
+# Aggregate runtime counters; no subscriber or credential data is collected.
+process_started_ms = int(time.time() * 1000)
+market_last_message_ms = 0
+market_reconnects = 0
+depth_last_message_ms = 0
+depth_reconnects = 0
+last_depth_sync_ms = 0
+depth_sync_count = 0
+oi_last_success_ms = 0
+last_prediction_saved_ms = 0
+prediction_success_count = 0
+prediction_failure_count = 0
+missed_preclose_count = 0
+last_prediction_error = ""
+
+
+
+
+# ------------------------- Runtime health -------------------------------
+
+def _age_seconds(timestamp_ms, now_ms):
+    if not timestamp_ms:
+        return None
+    return round(max(0.0, (now_ms - int(timestamp_ms)) / 1000.0), 1)
+
+
+def write_runtime_health():
+    """Atomically write a privacy-filtered operational snapshot."""
+    now_ms = int(time.time() * 1000)
+    payload = {
+        "schema_version": 1,
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "symbol": SYMBOL,
+        "uptime_seconds": int(max(0, now_ms - process_started_ms) / 1000),
+        "candles_5m": len(candles_5m),
+        "candles_15m": len(candles_15m),
+        "market_last_message_age_seconds": _age_seconds(market_last_message_ms, now_ms),
+        "market_reconnects": market_reconnects,
+        "depth_last_message_age_seconds": _age_seconds(depth_last_message_ms, now_ms),
+        "depth_reconnects": depth_reconnects,
+        "book_synced": bool(book_synced),
+        "book_update_age_seconds": _age_seconds(book_last_event_ms, now_ms),
+        "book_gap_count": book_gap_count,
+        "depth_queue_size": depth_queue.qsize() if depth_queue is not None else 0,
+        "depth_sync_count": depth_sync_count,
+        "oi_last_success_age_seconds": _age_seconds(oi_last_success_ms, now_ms),
+        "prediction_success_count": prediction_success_count,
+        "prediction_failure_count": prediction_failure_count,
+        "missed_preclose_count": missed_preclose_count,
+        "last_prediction_age_seconds": _age_seconds(last_prediction_saved_ms, now_ms),
+        "last_prediction_error": str(last_prediction_error)[:180],
+    }
+    target = os.path.abspath(RUNTIME_HEALTH_PATH)
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    temporary = target + ".tmp"
+    with open(temporary, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle, ensure_ascii=False, indent=2, allow_nan=False)
+        handle.write("\\n")
+    os.replace(temporary, target)
+
+
+async def runtime_health_writer():
+    while running:
+        try:
+            write_runtime_health()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("Could not write runtime health snapshot")
+        await asyncio.sleep(30)
+
+
+async def automatic_diagnostics_publisher():
+    """Publish the read-only audit in a worker thread, without blocking market feeds."""
+    if not AUTO_DIAGNOSTICS_ENABLED:
+        log.info("Automatic diagnostics publisher disabled by configuration")
+        return
+    await asyncio.sleep(120)
+    while running:
+        try:
+            result = await asyncio.to_thread(
+                run_diagnostics,
+                db_path=DB_PATH,
+                health_file=RUNTIME_HEALTH_PATH,
+                publish=True,
+            )
+            log.info(
+                "Automatic diagnostics completed: published=%s status=%s",
+                result.get("published"), result.get("publish_status")
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("Automatic diagnostics cycle failed")
+        await asyncio.sleep(AUTO_DIAGNOSTICS_INTERVAL_SECONDS)
 
 # ----------------------------- SQLite ---------------------------------
 
@@ -408,6 +507,7 @@ async def fetch_depth_snapshot():
 
 
 async def poll_futures_context():
+    global oi_last_success_ms
     # Current Open Interest can be sampled by REST. Historical OI statistics
     # are only available at intervals such as 5m, not a native 1-second OI feed.
     while running:
@@ -424,6 +524,7 @@ async def poll_futures_context():
                 "next_funding_ms": int(premium.get("nextFundingTime", 0)),
                 "time_ms": int(premium.get("time", time.time() * 1000))
             })
+            oi_last_success_ms = int(time.time() * 1000)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -843,6 +944,7 @@ def require_depth_event(event):
 
 
 async def public_market_receiver():
+    global depth_last_message_ms, depth_reconnects
     # Dedicated raw depth stream; bookTicker disabled.
     # Binance sends server pings; aiohttp autoping replies to them. Client
     # heartbeat also detects half-open mobile/network connections promptly.
@@ -875,6 +977,7 @@ async def public_market_receiver():
 
                             if data.get("e") == "depthUpdate":
                                 data["_received_ms"] = int(time.time() * 1000)
+                                depth_last_message_ms = data["_received_ms"]
                                 depth_received += 1
                                 if depth_received <= 3 or depth_received % 100 == 0:
                                     log.info(
@@ -905,6 +1008,7 @@ async def public_market_receiver():
             uptime = time.monotonic() - connected_at
             if not invalidated:
                 invalidate_depth_stream("socket closed")
+            depth_reconnects += 1
             reconnect_attempt = 0 if uptime >= 60 else reconnect_attempt + 1
             delay = depth_reconnect_delay(reconnect_attempt)
             log.warning(
@@ -917,6 +1021,7 @@ async def public_market_receiver():
         except asyncio.CancelledError:
             raise
         except Exception as exc:
+            depth_reconnects += 1
             uptime = time.monotonic() - connected_at
             if not invalidated:
                 invalidate_depth_stream("connection error")
@@ -933,6 +1038,7 @@ async def public_market_receiver():
 
 async def sync_local_order_book():
     global book_synced, book_update_id, book_last_event_ms, book_gap_count
+    global last_depth_sync_ms, depth_sync_count
 
     while running:
         try:
@@ -1029,6 +1135,8 @@ async def sync_local_order_book():
                 buffered.clear()
                 book_synced = True
                 synchronized = True
+                last_depth_sync_ms = int(time.time() * 1000)
+                depth_sync_count += 1
 
                 log.info(
                     "Order book synchronized at update ID %s",
@@ -1088,6 +1196,7 @@ def update_kline(data, interval_deque):
 
 
 async def market_stream_receiver():
+    global market_last_message_ms, market_reconnects
     # Regular market data belongs on /market (not /public).
     streams = "/".join([
         f"{SYMBOL.lower()}@aggTrade",
@@ -1107,6 +1216,7 @@ async def market_stream_receiver():
                             break
                         continue
                     try:
+                        market_last_message_ms = int(time.time() * 1000)
                         payload = json.loads(msg.data)
                         data = payload.get("data", payload)
                         event_type = data.get("e")
@@ -1149,9 +1259,13 @@ async def market_stream_receiver():
                                 ))
                     except Exception:
                         log.exception("Error processing /market message")
+            if running:
+                market_reconnects += 1
+                await asyncio.sleep(3)
         except asyncio.CancelledError:
             raise
         except Exception:
+            market_reconnects += 1
             log.exception("Market WebSocket disconnected; reconnecting")
             await asyncio.sleep(3)
 
@@ -1272,6 +1386,8 @@ def make_arabic_report():
 
 async def five_minute_scheduler():
     global last_message, last_signal_target
+    global prediction_success_count, prediction_failure_count
+    global missed_preclose_count, last_prediction_saved_ms, last_prediction_error
     while running:
         target_open_ms, fire_at = next_preclose_target(
             time.time(), ALERT_BEFORE_CLOSE, 300
@@ -1281,6 +1397,7 @@ async def five_minute_scheduler():
         # If Android suspended Termux past the candle boundary, do not send
         # a late "pre-close" alert for a candle that has already opened.
         if time.time() >= target_open_ms / 1000.0:
+            missed_preclose_count += 1
             log.warning("Missed pre-close alert window for target=%s", target_open_ms)
             continue
 
@@ -1297,12 +1414,17 @@ async def five_minute_scheduler():
             last_message = message
             save_prediction(target_open_ms, direction, score, features, message)
             last_signal_target = target_open_ms
+            prediction_success_count += 1
+            last_prediction_saved_ms = int(time.time() * 1000)
+            last_prediction_error = ""
             delivered = await broadcast(message)
             log.info("5m directional alert processed: target=%s direction=%s score=%s delivered=%s",
                      target_open_ms, direction, score, delivered)
         except asyncio.CancelledError:
             raise
-        except Exception:
+        except Exception as exc:
+            prediction_failure_count += 1
+            last_prediction_error = type(exc).__name__
             log.exception("5m prediction cycle failed")
             # Last-resort direction from candles; never broadcast a WAIT message.
             try:
@@ -1329,6 +1451,9 @@ async def five_minute_scheduler():
                         fallback_features, fallback_message
                     )
                     last_signal_target = target_open_ms
+                    prediction_success_count += 1
+                    last_prediction_saved_ms = int(time.time() * 1000)
+                    last_prediction_error = ""
                     delivered = await broadcast(fallback_message)
                     log.warning("Fallback alert processed for target=%s delivered=%s",
                                 target_open_ms, delivered)
@@ -1363,6 +1488,8 @@ async def main():
             log.warning("Initial kline load failed; WebSocket may fill data: %s", exc)
 
         tasks = [
+            asyncio.create_task(runtime_health_writer(), name="runtime-health"),
+            asyncio.create_task(automatic_diagnostics_publisher(), name="automatic-diagnostics"),
             asyncio.create_task(telegram_polling(), name="telegram"),
             asyncio.create_task(public_market_receiver(), name="public-ws"),
             asyncio.create_task(market_stream_receiver(), name="market-ws"),
