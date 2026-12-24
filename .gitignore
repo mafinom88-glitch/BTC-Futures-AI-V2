@@ -19,3 +19,8 @@ database_backup_*.sqlite3
 
 # Local research outputs
 backtest_results/
+
+# Generated locally; only filtered bundles are published on the diagnostics branch
+runtime_health.json
+runtime_health.json.tmp
+diagnostics_outbox/
