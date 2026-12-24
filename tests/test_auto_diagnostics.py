@@ -118,7 +118,7 @@ class AutomaticDiagnosticsPrivacyTests(unittest.TestCase):
             calls.append((args, cwd))
             if args[:3] == ["git", "rev-parse", "--show-toplevel"]:
                 return subprocess.CompletedProcess(args, 0, str(self.root), "")
-            if args[:3] == ["git", "diff", "--cached"] and "--quiet" in args:
+            if "diff" in args and "--cached" in args and "--quiet" in args:
                 return subprocess.CompletedProcess(args, 1, "", "")
             return subprocess.CompletedProcess(args, 0, "", "")
 
@@ -126,10 +126,13 @@ class AutomaticDiagnosticsPrivacyTests(unittest.TestCase):
             result = publish_bundle(bundle, self.root, "bot-diagnostics-reports")
 
         self.assertEqual(result, "published")
-        add_calls = [args for args, _ in calls if args[:2] == ["git", "add"]]
+        add_calls = [args for args, _ in calls if "add" in args and "--force" in args]
         self.assertEqual(len(add_calls), 1)
-        self.assertEqual(add_calls[0][:3], ["git", "add", "--force"])
+        self.assertEqual(add_calls[0][1], "-c")
+        self.assertTrue(add_calls[0][2].startswith("safe.directory="))
         self.assertEqual(add_calls[0][-1], "reports/diagnostics/20261224/run_test")
+        worktree_parent = Path(add_calls[0][2].split("=", 1)[1]).parent
+        self.assertEqual(worktree_parent.parent, self.root)
 
 
 if __name__ == "__main__":
