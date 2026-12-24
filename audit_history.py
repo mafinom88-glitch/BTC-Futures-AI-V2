@@ -27,6 +27,17 @@ API = "https://fapi.binance.com/fapi/v1/klines"
 INTERVAL_MS = 300_000
 
 
+def prediction_timing(created_ms, target_open_ms):
+    """Return whether a prediction was saved before target open and its lead time."""
+    lead_seconds = (int(target_open_ms) - int(created_ms)) / 1000.0
+    return lead_seconds > 0, lead_seconds
+
+
+def paper_entry_available(target_open_ms, busy_until_ms):
+    """A single-position paper account may enter at or after the prior exit time."""
+    return int(target_open_ms) >= int(busy_until_ms)
+
+
 def fetch_klines(start_ms, end_ms):
     """Fetch the smallest required 5m range in Binance's 1500-row pages."""
     candles = {}
@@ -330,8 +341,7 @@ def main():
     for row in predictions:
         target = int(row["target_open_ms"])
         created_ms = int(row["created_ms"])
-        timely = created_ms < target
-        lead_seconds = (target - created_ms) / 1000.0
+        timely, lead_seconds = prediction_timing(created_ms, target)
         timing_counts["timely" if timely else "late_or_at_open"] += 1
         candle = candles.get(target)
         direction = str(row["direction"]).upper()
@@ -378,7 +388,7 @@ def main():
                         atr_abs = price * atr_pct / 100.0 if price > 0 and atr_pct > 0 else 0.0
                         direction_sign = 1 if direction == "UP" else (-1 if direction == "DOWN" else 0)
                         if direction_sign and atr_abs > 0 and features.get("ready") is not False:
-                            if target < paper_busy_until_ms:
+                            if not paper_entry_available(target, paper_busy_until_ms):
                                 paper_status = "overlap_skipped"
                             else:
                                 trade = simulate_trade(
