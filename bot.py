@@ -1177,7 +1177,8 @@ def make_arabic_report():
             "confidence": signal.confidence,
             "confidence_label": signal.confidence_label,
             "signal_basis": signal.basis,
-            "basis": signal.basis
+            "basis": signal.basis,
+            **signal.diagnostics()
         }
         direction_ar = "صعود 🟢" if direction == "UP" else "هبوط 🔴"
         message = (
@@ -1202,7 +1203,9 @@ def make_arabic_report():
     direction = signal.direction
     f["direction"] = direction
     f["confidence"] = signal.confidence
+    f["confidence_label"] = signal.confidence_label
     f["signal_basis"] = signal.basis
+    f.update(signal.diagnostics())
     direction_ar = "صعود 🟢" if direction == "UP" else "هبوط 🔴"
 
     # These are descriptive model-strength bands, NOT calibrated probabilities.

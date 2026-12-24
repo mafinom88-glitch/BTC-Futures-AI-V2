@@ -16,6 +16,33 @@ class DirectionalSignal:
     confidence: str
     confidence_label: str
     basis: str
+    decision_path: str = "composite"
+    fallback_stage: str = "not_used"
+    input_score: float = 0.0
+    fallback_score: float = 0.0
+    trend5_sign: int = 0
+    trend15_sign: int = 0
+    momentum_bps: float = 0.0
+    momentum_sign: int = 0
+    candle_body_bps: float = 0.0
+    candle_body_sign: int = 0
+    fallback_direction: int = 0
+
+    def diagnostics(self):
+        """Return JSON-safe decision trace without changing the chosen signal."""
+        return {
+            "resolver_decision_path": self.decision_path,
+            "resolver_fallback_stage": self.fallback_stage,
+            "resolver_input_score": self.input_score,
+            "resolver_fallback_score": self.fallback_score,
+            "resolver_trend5_sign": self.trend5_sign,
+            "resolver_trend15_sign": self.trend15_sign,
+            "resolver_momentum_bps": self.momentum_bps,
+            "resolver_momentum_sign": self.momentum_sign,
+            "resolver_candle_body_bps": self.candle_body_bps,
+            "resolver_candle_body_sign": self.candle_body_sign,
+            "resolver_last_nonflat_direction": self.fallback_direction,
+        }
 
 
 
@@ -45,28 +72,43 @@ def resolve_direction(
     momentum_bps = float(momentum_bps) if isfinite(float(momentum_bps)) else 0.0
     candle_body_bps = float(candle_body_bps) if isfinite(float(candle_body_bps)) else 0.0
 
+    trend5_sign = _sign(float(trend5))
+    trend15_sign = _sign(float(trend15))
+    momentum_sign = _sign(momentum_bps)
+    candle_body_sign = _sign(candle_body_bps)
+    fallback_score = (
+        0.45 * trend5_sign +
+        0.35 * trend15_sign +
+        0.20 * momentum_sign
+    )
+    last_nonflat_sign = _sign(float(fallback_direction))
+
     if abs(score) >= 0.08:
         direction_sign = _sign(score)
         basis = "المحصلة الفنية متعددة العوامل"
         strength = abs(score)
+        decision_path = "composite"
+        fallback_stage = "not_used"
     else:
         # When the composite is nearly neutral, prefer aligned trend and
         # short-horizon momentum rather than forcing a high-confidence call.
-        fallback = 0.45 * _sign(trend5) + 0.35 * _sign(trend15)
-        fallback += 0.20 * _sign(momentum_bps)
-        direction_sign = _sign(fallback)
+        direction_sign = _sign(fallback_score)
         basis = "ترجيح الاتجاه والزخم بسبب حياد المحصلة"
-        strength = abs(fallback) * 0.25
+        strength = abs(fallback_score) * 0.25
+        decision_path = "fallback"
+        fallback_stage = "trend_momentum"
 
         if direction_sign == 0 and abs(candle_body_bps) > 0.05:
-            direction_sign = _sign(candle_body_bps)
+            direction_sign = candle_body_sign
             basis = "اتجاه جسم الشمعة الحالية كحل احتياطي"
             strength = min(0.12, abs(candle_body_bps) / 10.0)
+            fallback_stage = "candle_body"
 
         if direction_sign == 0 and fallback_direction:
-            direction_sign = 1 if fallback_direction > 0 else -1
+            direction_sign = last_nonflat_sign
             basis = "اتجاه آخر شمعة غير مسطحة؛ ترجيح احتياطي ضعيف"
             strength = 0.0
+            fallback_stage = "last_nonflat_candle"
 
         if direction_sign == 0:
             # The user-facing alert contract requires UP or DOWN even when
@@ -75,6 +117,7 @@ def resolve_direction(
             direction_sign = 1
             basis = "اختيار اضطراري صعود بسبب غياب الإشارة؛ لا توجد أفضلية مثبتة"
             strength = 0.0
+            fallback_stage = "forced_up_no_direction"
 
     if strength >= 0.32:
         confidence, confidence_label = "مرتفع نسبياً", "قوي نسبياً"
@@ -88,6 +131,17 @@ def resolve_direction(
         confidence=confidence,
         confidence_label=confidence_label,
         basis=basis,
+        decision_path=decision_path,
+        fallback_stage=fallback_stage,
+        input_score=score,
+        fallback_score=fallback_score,
+        trend5_sign=trend5_sign,
+        trend15_sign=trend15_sign,
+        momentum_bps=momentum_bps,
+        momentum_sign=momentum_sign,
+        candle_body_bps=candle_body_bps,
+        candle_body_sign=candle_body_sign,
+        fallback_direction=last_nonflat_sign,
     )
 
 
