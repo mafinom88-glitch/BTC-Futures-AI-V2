@@ -118,7 +118,7 @@ class AutomaticDiagnosticsPrivacyTests(unittest.TestCase):
             calls.append((args, cwd))
             if args[:3] == ["git", "rev-parse", "--show-toplevel"]:
                 return subprocess.CompletedProcess(args, 0, str(self.root), "")
-            if args[:3] == ["git", "diff", "--cached", "--quiet"]:
+            if args[:3] == ["git", "diff", "--cached"] and "--quiet" in args:
                 return subprocess.CompletedProcess(args, 1, "", "")
             return subprocess.CompletedProcess(args, 0, "", "")
 
