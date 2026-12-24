@@ -11,6 +11,7 @@ from auto_diagnostics import (
     safe_health_snapshot,
     sanitize_audit_summary,
     sanitize_csv,
+    publish_bundle,
 )
 
 
@@ -101,6 +102,34 @@ class AutomaticDiagnosticsPrivacyTests(unittest.TestCase):
         content = destination.read_text(encoding="utf-8")
         self.assertNotIn("/storage/emulated/0", content)
         self.assertIn("Database: [local SQLite database; not uploaded]", content)
+
+
+    def test_publish_bundle_force_adds_reports_despite_local_ignore_rules(self):
+        import auto_diagnostics
+        import subprocess
+
+        bundle = self.root / "outbox" / "20261224" / "run_test"
+        bundle.mkdir(parents=True)
+        (bundle / "README.md").write_text("safe report", encoding="utf-8")
+
+        calls = []
+
+        def fake_run(args, cwd):
+            calls.append((args, cwd))
+            if args[:3] == ["git", "rev-parse", "--show-toplevel"]:
+                return subprocess.CompletedProcess(args, 0, str(self.root), "")
+            if args[:3] == ["git", "diff", "--cached"] and "--quiet" in args:
+                return subprocess.CompletedProcess(args, 1, "", "")
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        with mock.patch.object(auto_diagnostics, "run_command", side_effect=fake_run):
+            result = publish_bundle(bundle, self.root, "bot-diagnostics-reports")
+
+        self.assertEqual(result, "published")
+        add_calls = [args for args, _ in calls if args[:2] == ["git", "add"]]
+        self.assertEqual(len(add_calls), 1)
+        self.assertEqual(add_calls[0][:3], ["git", "add", "--force"])
+        self.assertEqual(add_calls[0][-1], "reports/diagnostics/20261224/run_test")
 
 
 if __name__ == "__main__":

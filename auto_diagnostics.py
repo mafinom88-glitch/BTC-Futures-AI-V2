@@ -267,7 +267,11 @@ def publish_bundle(bundle_dir: Path, repo_root: Path, branch: str, remote: str =
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(bundle_dir, destination)
 
-        staged = run_command(["git", "add", "--", str(destination_rel)], worktree)
+        # Force-add the sanitized bundle: user/global ignore rules on Android may
+        # otherwise reject report files even though they are intentionally publishable.
+        staged = run_command(
+            ["git", "add", "--force", "--", destination_rel.as_posix()], worktree
+        )
         if staged.returncode != 0:
             raise RuntimeError("Could not stage diagnostics files.")
         changed = run_command(["git", "diff", "--cached", "--quiet"], worktree)
