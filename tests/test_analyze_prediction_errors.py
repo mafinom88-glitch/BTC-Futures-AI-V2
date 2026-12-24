@@ -1,4 +1,6 @@
+import contextlib
 import csv
+import io
 import json
 import tempfile
 import unittest
@@ -136,6 +138,24 @@ class ErrorDiagnosticTests(unittest.TestCase):
             path.write_text("direction,score\nUP,0.2\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "missing required columns"):
                 load_audit_csv(path)
+
+
+    def test_main_reports_incorrect_count_without_treating_path_as_rows(self):
+        from analyze_prediction_errors import main
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "audit.csv"
+            rows = [
+                self.make_row(direction="UP", actual="UP", outcome="correct", score=.2,
+                              features={}, target="2026-12-24T00:00:00+00:00", change=.2),
+                self.make_row(direction="UP", actual="DOWN", outcome="incorrect", score=.2,
+                              features={}, target="2026-12-24T00:05:00+00:00", change=-.2),
+            ]
+            self.write_csv(source, rows)
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                main(["--input", str(source), "--prefix", str(root / "result")])
+            self.assertIn("Loaded 2 rows; evaluated 2; incorrect 1.", output.getvalue())
 
 
 if __name__ == "__main__":
