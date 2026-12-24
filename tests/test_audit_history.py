@@ -4,8 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from audit_history import (format_signal_diagnostics, load_predictions,
+from audit_history import (INTERVAL_MS, format_signal_diagnostics, load_predictions,
                            paper_entry_available, prediction_timing)
+from backtest_scalping import simulate_trade
 
 
 def prediction(direction, score, outcome, features, timestamp):
@@ -33,8 +34,45 @@ class AuditTimingAndPaperEntryTests(unittest.TestCase):
         self.assertTrue(paper_entry_available(1_300_000, 1_300_000))
         self.assertTrue(paper_entry_available(1_400_000, 1_300_000))
 
+    def test_trade_hold_duration_sets_next_entry_boundary(self):
+        entry = {"open": 100}
+        future = [
+            {"open": 100, "high": 100.5, "low": 99.5, "close": 100},
+            {"open": 100, "high": 102, "low": 100, "close": 101.5},
+            {"open": 101.5, "high": 102, "low": 101, "close": 101.5},
+        ]
+        trade = simulate_trade(1, entry, future, 1, fee_bps=0, slippage_bps=0)
+        self.assertEqual(trade["exit_reason"], "target")
+        self.assertEqual(trade["hold_bars"], 2)
+
+        target_open_ms = 1_000_000
+        busy_until_ms = target_open_ms + trade["hold_bars"] * INTERVAL_MS
+        self.assertFalse(paper_entry_available(busy_until_ms - 1, busy_until_ms))
+        self.assertTrue(paper_entry_available(busy_until_ms, busy_until_ms))
+
+    def test_overlapping_entry_is_rejected_until_position_unlocks(self):
+        busy_until_ms = 2_000_000
+        candidate_targets = [1_700_000, 1_999_999, 2_000_000, 2_300_000]
+        accepted = [t for t in candidate_targets if paper_entry_available(t, busy_until_ms)]
+        self.assertEqual(accepted, [2_000_000, 2_300_000])
+
 
 class SignalDiagnosticsTests(unittest.TestCase):
+    def test_late_predictions_are_excluded_from_directional_diagnostics(self):
+        rows = [
+            prediction("UP", 0.2, "correct", {"trend5": 1},
+                       "2026-12-01T00:00:00+00:00"),
+            prediction("DOWN", -0.4, "late_prediction", {"trend5": -1},
+                       "2026-12-01T00:05:00+00:00"),
+        ]
+
+        report = format_signal_diagnostics(rows)
+
+        self.assertIn("Evaluated directional signals: 1", report)
+        self.assertIn("UP: n=1, correct=1, incorrect=0", report)
+        self.assertIn("DOWN: n=0", report)
+        self.assertNotIn("Evaluated directional signals: 2", report)
+
     def test_reports_direction_score_bands_and_feature_medians(self):
         rows = [
             prediction("UP", 0.05, "correct", {"trend5": 1, "rsi": 55,
