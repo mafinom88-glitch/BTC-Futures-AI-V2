@@ -155,7 +155,7 @@ def write_runtime_health():
     temporary = target + ".tmp"
     with open(temporary, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, ensure_ascii=False, indent=2, allow_nan=False)
-        handle.write("\\n")
+        handle.write("\n")
     os.replace(temporary, target)
 
 
