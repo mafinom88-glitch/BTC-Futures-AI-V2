@@ -201,6 +201,23 @@ class PredictionLoadingTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "no timeframe column"):
             load_predictions(path)
 
+    def test_same_target_predictions_are_ordered_by_creation_time(self):
+        path = self._make_database(
+            "CREATE TABLE predictions (target_open_ms INTEGER, created_ms INTEGER, "
+            "direction TEXT, score REAL, timeframe TEXT)",
+            [
+                (300000, 2000, "DOWN", -0.2, "5m"),
+                (300000, 1000, "UP", 0.2, "5m"),
+            ],
+        )
+
+        rows = load_predictions(path)
+
+        self.assertEqual(
+            [(row["target_open_ms"], row["created_ms"], row["direction"]) for row in rows],
+            [(300000, 1000, "UP"), (300000, 2000, "DOWN")],
+        )
+
 class AuditMainIntegrationTests(unittest.TestCase):
     def test_main_report_excludes_late_rows_and_skips_overlapping_paper_entry(self):
         import csv
