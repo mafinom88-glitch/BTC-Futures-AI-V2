@@ -397,8 +397,8 @@ def main():
                                         "net_return": trade["net_return"],
                                         "exit_reason": trade["exit_reason"],
                                     })
-                            else:
-                                paper_status = "not_evaluable"
+                                else:
+                                    paper_status = "not_evaluable"
                         else:
                             paper_status = "missing_atr_or_direction"
                     except (TypeError, ValueError):
