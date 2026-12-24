@@ -4,7 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from audit_history import format_signal_diagnostics, load_predictions
+from audit_history import (format_signal_diagnostics, load_predictions,
+                           paper_entry_available, prediction_timing)
 
 
 def prediction(direction, score, outcome, features, timestamp):
@@ -15,6 +16,22 @@ def prediction(direction, score, outcome, features, timestamp):
         "features_json": json.dumps(features),
         "target_open_utc": timestamp,
     }
+
+
+class AuditTimingAndPaperEntryTests(unittest.TestCase):
+    def test_prediction_must_be_saved_before_target_open(self):
+        timely, lead = prediction_timing(995_000, 1_000_000)
+        self.assertTrue(timely)
+        self.assertEqual(lead, 5.0)
+
+    def test_prediction_at_or_after_target_open_is_not_timely(self):
+        self.assertEqual(prediction_timing(1_000_000, 1_000_000), (False, 0.0))
+        self.assertEqual(prediction_timing(1_001_000, 1_000_000), (False, -1.0))
+
+    def test_paper_entry_waits_until_previous_position_exits(self):
+        self.assertFalse(paper_entry_available(1_299_999, 1_300_000))
+        self.assertTrue(paper_entry_available(1_300_000, 1_300_000))
+        self.assertTrue(paper_entry_available(1_400_000, 1_300_000))
 
 
 class SignalDiagnosticsTests(unittest.TestCase):
