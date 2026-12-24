@@ -72,7 +72,7 @@ class ErrorDiagnosticTests(unittest.TestCase):
                               features={"atr_pct": .2, "trend5": -1, "trend15": -1, "obi": -.2, "ofi": -.1, "delta": -.3, "signal_basis": "composite", "confidence": "high", "patterns": ["قاعان"]},
                               target="2026-12-24T00:05:00+00:00", change=-.1, net="-12", exit_reason="stop"),
                 self.make_row(direction="DOWN", actual="UP", outcome="incorrect", score=-.01,
-                              features={"atr_pct": .2, "trend5": 1, "trend15": 1, "obi": .2, "ofi": .1, "delta": .3, "signal_basis": "fallback", "confidence": "low", "patterns": []},
+                              features={"atr_pct": .2, "trend5": 1, "trend15": 1, "obi": .2, "ofi": .1, "delta": .3, "signal_basis": "ترجيح الاتجاه والزخم بسبب حياد المحصلة", "confidence": "low", "patterns": []},
                               target="2026-12-24T00:10:00+00:00", change=.01, net="-8", exit_reason="stop"),
                 self.make_row(direction="DOWN", actual="DOWN", outcome="correct", score=-.4,
                               features={"atr_pct": .2, "trend5": -1, "trend15": -1, "obi": -.2, "ofi": -.1, "delta": -.3},
