@@ -314,7 +314,7 @@ def publish_existing(outbox: Path, repo_root: Path, branch: str) -> list[tuple[s
                 results.append((bundle.name, status))
                 if status in ("published", "already-published"):
                     marker.write_text(
-                        datetime.now(timezone.utc).isoformat() + "\\n",
+                        datetime.now(timezone.utc).isoformat(),
                         encoding="utf-8",
                     )
             except Exception as exc:
@@ -374,9 +374,10 @@ def main(argv: list[str] | None = None) -> int:
         outbox = ROOT / outbox
     try:
         if args.publish_existing:
-            for name, status in publish_existing(outbox, ROOT, branch):
+            results = publish_existing(outbox, ROOT, branch)
+            for name, status in results:
                 print(f"{name}: {status}")
-            return 0
+            return 2 if any(status.startswith("failed:") for _, status in results) else 0
         result = run_diagnostics(
             db_path=args.db, health_file=args.health_file, outbox=outbox,
             publish=not args.no_publish, reports_branch=branch,
