@@ -2,6 +2,7 @@ import csv
 import json
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from auto_diagnostics import (
@@ -66,6 +67,28 @@ class AutomaticDiagnosticsPrivacyTests(unittest.TestCase):
         self.assertNotEqual(first, second)
         self.assertTrue(first.is_dir())
         self.assertTrue(second.is_dir())
+
+
+    def test_publish_existing_skips_already_published_and_retries_pending(self):
+        import auto_diagnostics
+
+        outbox = self.root / "outbox"
+        date_dir = outbox / "20261224"
+        published = date_dir / "run_old"
+        pending = date_dir / "run_new"
+        published.mkdir(parents=True)
+        pending.mkdir(parents=True)
+        (published / ".published").write_text("done", encoding="utf-8")
+
+        with mock.patch.object(auto_diagnostics, "publish_bundle", return_value="published") as publish:
+            results = auto_diagnostics.publish_existing(outbox, self.root, "bot-diagnostics-reports")
+
+        self.assertEqual(results, [
+            ("run_old", "already-published"),
+            ("run_new", "published"),
+        ])
+        publish.assert_called_once_with(pending, self.root, "bot-diagnostics-reports")
+        self.assertTrue((pending / ".published").is_file())
 
     def test_database_path_is_removed_from_audit_summary(self):
         source = self.root / "summary.txt"

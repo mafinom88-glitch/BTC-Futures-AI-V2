@@ -305,7 +305,20 @@ def publish_existing(outbox: Path, repo_root: Path, branch: str) -> list[tuple[s
         return results
     for date_dir in sorted(path for path in outbox.iterdir() if path.is_dir()):
         for bundle in sorted(path for path in date_dir.iterdir() if path.is_dir()):
-            results.append((bundle.name, publish_bundle(bundle, repo_root, branch)))
+            marker = bundle / ".published"
+            if marker.exists():
+                results.append((bundle.name, "already-published"))
+                continue
+            try:
+                status = publish_bundle(bundle, repo_root, branch)
+                results.append((bundle.name, status))
+                if status in ("published", "already-published"):
+                    marker.write_text(
+                        datetime.now(timezone.utc).isoformat() + "\\n",
+                        encoding="utf-8",
+                    )
+            except Exception as exc:
+                results.append((bundle.name, f"failed: {type(exc).__name__}: {exc}"))
     return results
 
 
@@ -333,8 +346,10 @@ def run_diagnostics(
     if publish:
         branch = reports_branch or os.getenv("BOT_REPORTS_BRANCH", DEFAULT_REPORTS_BRANCH)
         try:
-            result["publish_status"] = publish_bundle(bundle, ROOT, branch)
-            result["published"] = result["publish_status"] == "published"
+            statuses = publish_existing(output, ROOT, branch)
+            current = next((status for name, status in statuses if name == bundle.name), "not-attempted")
+            result["publish_status"] = current
+            result["published"] = current in ("published", "already-published")
         except Exception as exc:
             result["publish_status"] = f"failed: {type(exc).__name__}: {exc}"
     return result
