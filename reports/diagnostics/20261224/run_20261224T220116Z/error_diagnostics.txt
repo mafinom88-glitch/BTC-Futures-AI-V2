@@ -1,0 +1,260 @@
+BTC FUTURES AI V2 — DEEP ERROR DIAGNOSTICS
+Associations only: this report does not establish causal reasons for errors.
+Input rows: 493
+Evaluated directional rows: 488
+Overall: n=488, correct=235, incorrect=253, hit_rate=48.16%
+95% Wilson interval for hit rate: 43.75% to 52.59%
+
+CONFUSION MATRIX (predicted rows by actual candle):
+predicted UP: actual UP=169, actual DOWN=169
+predicted DOWN: actual UP=84, actual DOWN=66
+Predicted mix: UP=338 (69.3%), DOWN=150 (30.7%)
+Actual candle mix: UP=253, DOWN=235
+Always-UP baseline on this sample: 51.84%
+Always-DOWN baseline on this sample: 48.16%
+
+ERRORS BY CANDLE MOVE SIZE (|candle body| / saved ATR):
+large (>=0.75 ATR): n=115, correct=56, incorrect=59, hit_rate=48.70%
+medium (0.35-0.75 ATR): n=162, correct=81, incorrect=81, hit_rate=50.00%
+small (0.10-0.35 ATR): n=160, correct=79, incorrect=81, hit_rate=49.38%
+tiny (<0.10 ATR): n=51, correct=19, incorrect=32, hit_rate=37.25%
+
+CONTEXT GROUPS:
+[predicted_direction]
+DOWN: n=150, correct=66, incorrect=84, hit_rate=44.00%
+UP: n=338, correct=169, incorrect=169, hit_rate=50.00%
+[decision_path]
+composite: n=69, correct=33, incorrect=36, hit_rate=47.83%
+composite (>=0.08): n=334, correct=156, incorrect=178, hit_rate=46.71%
+fallback: n=11, correct=9, incorrect=2, hit_rate=81.82%
+fallback (legacy trace unavailable): n=74, correct=37, incorrect=37, hit_rate=50.00%
+[fallback_stage]
+not_used: n=69, correct=33, incorrect=36, hit_rate=47.83%
+not_used (composite; legacy trace): n=334, correct=156, incorrect=178, hit_rate=46.71%
+trend_momentum: n=11, correct=9, incorrect=2, hit_rate=81.82%
+trend_momentum (legacy; component values not saved): n=74, correct=37, incorrect=37, hit_rate=50.00%
+[score_band]
+0.00-0.10: n=108, correct=62, incorrect=46, hit_rate=57.41%
+0.10-0.20: n=102, correct=48, incorrect=54, hit_rate=47.06%
+0.20-0.30: n=71, correct=34, incorrect=37, hit_rate=47.89%
+0.30-0.40: n=86, correct=37, incorrect=49, hit_rate=43.02%
+0.40-0.50: n=59, correct=27, incorrect=32, hit_rate=45.76%
+0.50+: n=62, correct=27, incorrect=35, hit_rate=43.55%
+[trend_alignment]
+both/timeframes aligned: n=250, correct=119, incorrect=131, hit_rate=47.60%
+mixed/neutral: n=238, correct=116, incorrect=122, hit_rate=48.74%
+[flow_alignment]
+all available flow aligned: n=146, correct=72, incorrect=74, hit_rate=49.32%
+all available flow opposed: n=66, correct=35, incorrect=31, hit_rate=53.03%
+mixed flow: n=276, correct=128, incorrect=148, hit_rate=46.38%
+[signal_basis]
+not saved: n=8, correct=2, incorrect=6, hit_rate=25.00%
+المحصلة الفنية متعددة العوامل: n=395, correct=187, incorrect=208, hit_rate=47.34%
+ترجيح الاتجاه والزخم بسبب حياد المحصلة: n=85, correct=46, incorrect=39, hit_rate=54.12%
+[confidence]
+not saved: n=8, correct=2, incorrect=6, hit_rate=25.00%
+ضعيف: n=24, correct=14, incorrect=10, hit_rate=58.33%
+قوي نسبياً: n=32, correct=14, incorrect=18, hit_rate=43.75%
+متوسط: n=114, correct=55, incorrect=59, hit_rate=48.25%
+مرتفع نسبياً: n=155, correct=71, incorrect=84, hit_rate=45.81%
+منخفض: n=155, correct=79, incorrect=76, hit_rate=50.97%
+[liquidity_sweep]
+none/not saved: n=443, correct=214, incorrect=229, hit_rate=48.31%
+سحب سيولة أسفل القاع ثم إغلاق أعلاه: n=16, correct=9, incorrect=7, hit_rate=56.25%
+سحب سيولة أعلى القمة ثم إغلاق أسفلها: n=29, correct=12, incorrect=17, hit_rate=41.38%
+[breakout]
+none/not saved: n=465, correct=223, incorrect=242, hit_rate=47.96%
+اختراق صاعد: n=14, correct=6, incorrect=8, hit_rate=42.86%
+اختراق هابط: n=9, correct=6, incorrect=3, hit_rate=66.67%
+[retest]
+none/not saved: n=444, correct=212, incorrect=232, hit_rate=47.75%
+إعادة اختبار صاعدة ناجحة: n=20, correct=10, incorrect=10, hit_rate=50.00%
+إعادة اختبار هابطة ناجحة: n=24, correct=13, incorrect=11, hit_rate=54.17%
+
+DIRECTION INTERACTIONS (each group is a subset; exploratory):
+DOWN + both/timeframes aligned: n=22, correct=9, incorrect=13, hit_rate=40.91%
+DOWN + mixed/neutral: n=128, correct=57, incorrect=71, hit_rate=44.53%
+UP + both/timeframes aligned: n=228, correct=110, incorrect=118, hit_rate=48.25%
+UP + mixed/neutral: n=110, correct=59, incorrect=51, hit_rate=53.64%
+DOWN + all available flow aligned: n=55, correct=24, incorrect=31, hit_rate=43.64%
+DOWN + all available flow opposed: n=6, correct=4, incorrect=2, hit_rate=66.67%
+DOWN + mixed flow: n=89, correct=38, incorrect=51, hit_rate=42.70%
+UP + all available flow aligned: n=91, correct=48, incorrect=43, hit_rate=52.75%
+UP + all available flow opposed: n=60, correct=31, incorrect=29, hit_rate=51.67%
+UP + mixed flow: n=187, correct=90, incorrect=97, hit_rate=48.13%
+DOWN + large (>=0.75 ATR): n=32, correct=13, incorrect=19, hit_rate=40.62%
+DOWN + medium (0.35-0.75 ATR): n=50, correct=25, incorrect=25, hit_rate=50.00%
+DOWN + small (0.10-0.35 ATR): n=55, correct=25, incorrect=30, hit_rate=45.45%
+DOWN + tiny (<0.10 ATR): n=13, correct=3, incorrect=10, hit_rate=23.08%
+UP + large (>=0.75 ATR): n=83, correct=43, incorrect=40, hit_rate=51.81%
+UP + medium (0.35-0.75 ATR): n=112, correct=56, incorrect=56, hit_rate=50.00%
+UP + small (0.10-0.35 ATR): n=105, correct=54, incorrect=51, hit_rate=51.43%
+UP + tiny (<0.10 ATR): n=38, correct=16, incorrect=22, hit_rate=42.11%
+
+TECHNICAL PATTERNS (overlapping groups; small samples are exploratory):
+no detected pattern: n=234, correct=116, incorrect=118, hit_rate=49.57%
+رأس وكتف: n=17, correct=9, incorrect=8, hit_rate=52.94%
+رأس وكتف مقلوب: n=28, correct=10, incorrect=18, hit_rate=35.71%
+علم صاعد محتمل: n=8, correct=4, incorrect=4, hit_rate=50.00%
+علم هابط محتمل: n=8, correct=4, incorrect=4, hit_rate=50.00%
+قاعان: n=145, correct=76, incorrect=69, hit_rate=52.41%
+قمتان: n=162, correct=81, incorrect=81, hit_rate=50.00%
+مثلث صاعد: n=11, correct=5, incorrect=6, hit_rate=45.45%
+مثلث متماثل: n=27, correct=12, incorrect=15, hit_rate=44.44%
+
+NUMERIC FEATURE ASSOCIATIONS (univariate; not causal):
+trend5: n=488, median_correct=1, median_incorrect=1, AUC(correct higher)=0.492, Pearson(feature,correct)=-0.01522660686262406
+  Q1: n=208, correct=102, incorrect=106, hit_rate=49.04%
+  Q2: n=280, correct=133, incorrect=147, hit_rate=47.50%
+trend15: n=488, median_correct=1, median_incorrect=1, AUC(correct higher)=0.515, Pearson(feature,correct)=0.04156649386953749
+  Q1: n=488, correct=235, incorrect=253, hit_rate=48.16%
+rsi: n=488, median_correct=53.2115, median_incorrect=50.6203, AUC(correct higher)=0.513, Pearson(feature,correct)=0.018046128051319582
+  Q1: n=98, correct=46, incorrect=52, hit_rate=46.94%
+  Q2: n=97, correct=41, incorrect=56, hit_rate=42.27%
+  Q3: n=98, correct=47, incorrect=51, hit_rate=47.96%
+  Q4: n=97, correct=58, incorrect=39, hit_rate=59.79%
+  Q5: n=98, correct=43, incorrect=55, hit_rate=43.88%
+adx: n=488, median_correct=40.0394, median_incorrect=40.7648, AUC(correct higher)=0.502, Pearson(feature,correct)=0.0015796627299745321
+  Q1: n=98, correct=46, incorrect=52, hit_rate=46.94%
+  Q2: n=98, correct=48, incorrect=50, hit_rate=48.98%
+  Q3: n=97, correct=48, incorrect=49, hit_rate=49.48%
+  Q4: n=98, correct=49, incorrect=49, hit_rate=50.00%
+  Q5: n=97, correct=44, incorrect=53, hit_rate=45.36%
+delta: n=488, median_correct=-0.0277939, median_incorrect=-0.0277401, AUC(correct higher)=0.486, Pearson(feature,correct)=-0.027626304163522734
+  Q1: n=98, correct=48, incorrect=50, hit_rate=48.98%
+  Q2: n=97, correct=45, incorrect=52, hit_rate=46.39%
+  Q3: n=98, correct=51, incorrect=47, hit_rate=52.04%
+  Q4: n=97, correct=45, incorrect=52, hit_rate=46.39%
+  Q5: n=98, correct=46, incorrect=52, hit_rate=46.94%
+ofi: n=488, median_correct=0, median_incorrect=-0.0139722, AUC(correct higher)=0.499, Pearson(feature,correct)=-0.013494836223422872
+  Q1: n=98, correct=48, incorrect=50, hit_rate=48.98%
+  Q2: n=97, correct=51, incorrect=46, hit_rate=52.58%
+  Q3: n=98, correct=37, incorrect=61, hit_rate=37.76%
+  Q4: n=97, correct=51, incorrect=46, hit_rate=52.58%
+  Q5: n=98, correct=48, incorrect=50, hit_rate=48.98%
+obi: n=488, median_correct=0.0438985, median_incorrect=0, AUC(correct higher)=0.548, Pearson(feature,correct)=0.08619803755464756
+  Q1: n=98, correct=36, incorrect=62, hit_rate=36.73%
+  Q2: n=97, correct=51, incorrect=46, hit_rate=52.58%
+  Q3: n=98, correct=51, incorrect=47, hit_rate=52.04%
+  Q4: n=97, correct=45, incorrect=52, hit_rate=46.39%
+  Q5: n=98, correct=52, incorrect=46, hit_rate=53.06%
+structure_score: n=308, median_correct=0, median_incorrect=0, AUC(correct higher)=0.495, Pearson(feature,correct)=-0.0020865136867348473
+  Q1: n=63, correct=27, incorrect=36, hit_rate=42.86%
+  Q2: n=65, correct=34, incorrect=31, hit_rate=52.31%
+  Q3: n=57, correct=30, incorrect=27, hit_rate=52.63%
+  Q4: n=71, correct=35, incorrect=36, hit_rate=49.30%
+  Q5: n=52, correct=23, incorrect=29, hit_rate=44.23%
+relvol: n=488, median_correct=0.849284, median_incorrect=0.736961, AUC(correct higher)=0.566, Pearson(feature,correct)=0.014249583553077098
+  Q1: n=98, correct=39, incorrect=59, hit_rate=39.80%
+  Q2: n=97, correct=45, incorrect=52, hit_rate=46.39%
+  Q3: n=98, correct=42, incorrect=56, hit_rate=42.86%
+  Q4: n=97, correct=54, incorrect=43, hit_rate=55.67%
+  Q5: n=98, correct=55, incorrect=43, hit_rate=56.12%
+atr_pct: n=488, median_correct=0.232638, median_incorrect=0.232432, AUC(correct higher)=0.487, Pearson(feature,correct)=-0.0232489976544134
+  Q1: n=98, correct=50, incorrect=48, hit_rate=51.02%
+  Q2: n=97, correct=47, incorrect=50, hit_rate=48.45%
+  Q3: n=98, correct=43, incorrect=55, hit_rate=43.88%
+  Q4: n=97, correct=49, incorrect=48, hit_rate=50.52%
+  Q5: n=98, correct=46, incorrect=52, hit_rate=46.94%
+oi60: n=486, median_correct=0.00200555, median_incorrect=0.00212207, AUC(correct higher)=0.491, Pearson(feature,correct)=0.0027947546363190964
+  Q1: n=98, correct=55, incorrect=43, hit_rate=56.12%
+  Q2: n=97, correct=41, incorrect=56, hit_rate=42.27%
+  Q3: n=97, correct=47, incorrect=50, hit_rate=48.45%
+  Q4: n=97, correct=39, incorrect=58, hit_rate=40.21%
+  Q5: n=97, correct=52, incorrect=45, hit_rate=53.61%
+pullback: n=488, median_correct=0, median_incorrect=0, AUC(correct higher)=0.487, Pearson(feature,correct)=-0.02797338927265177
+  Q1: n=393, correct=194, incorrect=199, hit_rate=49.36%
+  Q2: n=95, correct=41, incorrect=54, hit_rate=43.16%
+basis_bps: n=488, median_correct=-3.33496, median_incorrect=-3.26675, AUC(correct higher)=0.507, Pearson(feature,correct)=0.010410158787524798
+  Q1: n=98, correct=44, incorrect=54, hit_rate=44.90%
+  Q2: n=97, correct=47, incorrect=50, hit_rate=48.45%
+  Q3: n=98, correct=55, incorrect=43, hit_rate=56.12%
+  Q4: n=97, correct=43, incorrect=54, hit_rate=44.33%
+  Q5: n=98, correct=46, incorrect=52, hit_rate=46.94%
+micro_bps: n=488, median_correct=0.000611588, median_incorrect=0, AUC(correct higher)=0.544, Pearson(feature,correct)=0.07951777916248061
+  Q1: n=98, correct=39, incorrect=59, hit_rate=39.80%
+  Q2: n=97, correct=49, incorrect=48, hit_rate=50.52%
+  Q3: n=98, correct=49, incorrect=49, hit_rate=50.00%
+  Q4: n=97, correct=41, incorrect=56, hit_rate=42.27%
+  Q5: n=98, correct=57, incorrect=41, hit_rate=58.16%
+spread_bps: n=488, median_correct=0.0211741, median_incorrect=0.0211795, AUC(correct higher)=0.460, Pearson(feature,correct)=-0.06204800368871498
+  Q1: n=98, correct=50, incorrect=48, hit_rate=51.02%
+  Q2: n=97, correct=49, incorrect=48, hit_rate=50.52%
+  Q3: n=98, correct=47, incorrect=51, hit_rate=47.96%
+  Q4: n=97, correct=50, incorrect=47, hit_rate=51.55%
+  Q5: n=98, correct=39, incorrect=59, hit_rate=39.80%
+flow_quote: n=488, median_correct=-32260.2, median_incorrect=-20483, AUC(correct higher)=0.482, Pearson(feature,correct)=-0.0063171367059956796
+  Q1: n=98, correct=47, incorrect=51, hit_rate=47.96%
+  Q2: n=97, correct=51, incorrect=46, hit_rate=52.58%
+  Q3: n=98, correct=42, incorrect=56, hit_rate=42.86%
+  Q4: n=97, correct=55, incorrect=42, hit_rate=56.70%
+  Q5: n=98, correct=40, incorrect=58, hit_rate=40.82%
+absorption: n=488, median_correct=0, median_incorrect=0, AUC(correct higher)=0.523, Pearson(feature,correct)=0.06116346100672807
+  Q1: n=444, correct=213, incorrect=231, hit_rate=47.97%
+  Q2: n=44, correct=22, incorrect=22, hit_rate=50.00%
+liq_events: n=488, median_correct=0, median_incorrect=0, AUC(correct higher)=0.526, Pearson(feature,correct)=0.07053506830752473
+  Q1: n=391, correct=183, incorrect=208, hit_rate=46.80%
+  Q2: n=97, correct=52, incorrect=45, hit_rate=53.61%
+long_liq: n=488, median_correct=0, median_incorrect=0, AUC(correct higher)=0.520, Pearson(feature,correct)=0.007752283652040214
+  Q1: n=440, correct=207, incorrect=233, hit_rate=47.05%
+  Q2: n=48, correct=28, incorrect=20, hit_rate=58.33%
+short_liq: n=488, median_correct=0, median_incorrect=0, AUC(correct higher)=0.507, Pearson(feature,correct)=0.02670732325013298
+  Q1: n=438, correct=210, incorrect=228, hit_rate=47.95%
+  Q2: n=50, correct=25, incorrect=25, hit_rate=50.00%
+resolver_input_score: n=80, median_correct=0.224166, median_incorrect=0.29738, AUC(correct higher)=0.477, Pearson(feature,correct)=-0.013209722400971714
+  Q1: n=16, correct=7, incorrect=9, hit_rate=43.75%
+  Q2: n=16, correct=11, incorrect=5, hit_rate=68.75%
+  Q3: n=16, correct=10, incorrect=6, hit_rate=62.50%
+  Q4: n=16, correct=6, incorrect=10, hit_rate=37.50%
+  Q5: n=16, correct=8, incorrect=8, hit_rate=50.00%
+resolver_fallback_score: n=80, median_correct=0.1, median_incorrect=0.6, AUC(correct higher)=0.468, Pearson(feature,correct)=-0.05695618179274356
+  Q1: n=19, correct=11, incorrect=8, hit_rate=57.89%
+  Q2: n=21, correct=11, incorrect=10, hit_rate=52.38%
+  Q3: n=20, correct=10, incorrect=10, hit_rate=50.00%
+  Q4: n=20, correct=10, incorrect=10, hit_rate=50.00%
+resolver_trend5_sign: n=80, median_correct=-1, median_incorrect=1, AUC(correct higher)=0.475, Pearson(feature,correct)=-0.05006261743217588
+  Q1: n=40, correct=22, incorrect=18, hit_rate=55.00%
+  Q2: n=40, correct=20, incorrect=20, hit_rate=50.00%
+resolver_trend15_sign: n=80, median_correct=1, median_incorrect=1, AUC(correct higher)=0.500, Pearson(feature,correct)=n/a
+  Q1: n=80, correct=42, incorrect=38, hit_rate=52.50%
+resolver_momentum_bps: n=80, median_correct=-0.155207, median_incorrect=0.415768, AUC(correct higher)=0.521, Pearson(feature,correct)=0.09253117717066142
+  Q1: n=16, correct=11, incorrect=5, hit_rate=68.75%
+  Q2: n=16, correct=6, incorrect=10, hit_rate=37.50%
+  Q3: n=16, correct=7, incorrect=9, hit_rate=43.75%
+  Q4: n=16, correct=8, incorrect=8, hit_rate=50.00%
+  Q5: n=16, correct=10, incorrect=6, hit_rate=62.50%
+resolver_momentum_sign: n=80, median_correct=0, median_incorrect=1, AUC(correct higher)=0.487, Pearson(feature,correct)=-0.02629109140210152
+  Q1: n=39, correct=21, incorrect=18, hit_rate=53.85%
+  Q2: n=41, correct=21, incorrect=20, hit_rate=51.22%
+resolver_candle_body_bps: n=80, median_correct=3.07114, median_incorrect=-2.65067, AUC(correct higher)=0.527, Pearson(feature,correct)=0.007834909854158157
+  Q1: n=16, correct=10, incorrect=6, hit_rate=62.50%
+  Q2: n=16, correct=4, incorrect=12, hit_rate=25.00%
+  Q3: n=16, correct=10, incorrect=6, hit_rate=62.50%
+  Q4: n=16, correct=8, incorrect=8, hit_rate=50.00%
+  Q5: n=16, correct=10, incorrect=6, hit_rate=62.50%
+resolver_candle_body_sign: n=80, median_correct=1, median_incorrect=-1, AUC(correct higher)=0.550, Pearson(feature,correct)=0.10012523486435176
+  Q1: n=40, correct=19, incorrect=21, hit_rate=47.50%
+  Q2: n=40, correct=23, incorrect=17, hit_rate=57.50%
+resolver_last_nonflat_direction: n=80, median_correct=0, median_incorrect=0, AUC(correct higher)=0.500, Pearson(feature,correct)=n/a
+  Q1: n=80, correct=42, incorrect=38, hit_rate=52.50%
+
+FEATURES WITH LARGEST UNIVARIATE SEPARATION (ranking only; not feature importance):
+relvol: n=488, AUC=0.566, median correct=0.84928, incorrect=0.73696
+resolver_candle_body_sign: n=80, AUC=0.550, median correct=1, incorrect=-1
+obi: n=488, AUC=0.548, median correct=0.043898, incorrect=0
+micro_bps: n=488, AUC=0.544, median correct=0.00061159, incorrect=0
+spread_bps: n=488, AUC=0.460, median correct=0.021174, incorrect=0.02118
+resolver_fallback_score: n=80, AUC=0.468, median correct=0.1, incorrect=0.6
+resolver_candle_body_bps: n=80, AUC=0.527, median correct=3.0711, incorrect=-2.6507
+liq_events: n=488, AUC=0.526, median correct=0, incorrect=0
+
+PAPER MODEL BY DIRECTIONAL OUTCOME (descriptive only):
+correct: n=235, paper rows with net=113, mean net bps=3.465
+  exit reasons: not recorded=122, stop=15, target=51, time=47
+incorrect: n=253, paper rows with net=121, mean net bps=-24.673
+  exit reasons: both_hit_stop_first=1, not recorded=132, stop=90, target=10, time=20
+
+DATA QUALITY / TIMING:
+unique target candles=493, duplicate target rows=0, non-5m gaps=7
+flat rows=1, pending rows=0, missing candle rows=0
+Flags and groups are descriptive; no group result should be used as a new trading rule without a separate out-of-sample test.

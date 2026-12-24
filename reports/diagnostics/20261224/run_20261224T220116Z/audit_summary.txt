@@ -1,0 +1,148 @@
+BTC FUTURES AI V2 — HISTORICAL AUDIT
+Database: [local SQLite database; not uploaded]
+Total prediction records: 493
+Matched closed candles: 493
+Directional predictions evaluated: 488
+Correct: 235
+Incorrect: 253
+Directional hit rate: 48.16%
+UP predictions: 339
+DOWN predictions: 150
+WAIT predictions: 4
+Flat candles: 1
+Skipped WAIT: 4
+Missing Binance candles: 0
+Pending candles: 0
+Timely predictions (created before target open): 493
+Late/at-open predictions excluded from hit rate: 0
+
+Numeric feature averages (only for records where the feature was saved):
+absorption: 0.0121704 (n=493)
+adx: 38.6511 (n=493)
+atr_pct: 0.27319 (n=493)
+basis_bps: -3.16539 (n=493)
+delta: -0.039234 (n=493)
+flow_quote: -165052 (n=493)
+funding: 9.96943e-05 (n=493)
+liq_events: 0.425963 (n=493)
+long_liq: 3653.89 (n=493)
+micro_bps: -4.38621e-05 (n=493)
+obi: -0.00112123 (n=493)
+ofi: -0.0108756 (n=493)
+oi60: 0.00205532 (n=491)
+price: 47535.2 (n=493)
+pullback: 0.174442 (n=493)
+relvol: 1.04857 (n=493)
+resistance: 47729.5 (n=309)
+resolver_candle_body_bps: -0.784485 (n=80)
+resolver_candle_body_sign: 0 (n=80)
+resolver_fallback_score: 0.355 (n=80)
+resolver_input_score: 0.21381 (n=80)
+resolver_last_nonflat_direction: 0 (n=80)
+resolver_momentum_bps: 0.188512 (n=80)
+resolver_momentum_sign: 0.025 (n=80)
+resolver_trend15_sign: 1 (n=80)
+resolver_trend5_sign: 0 (n=80)
+rsi: 50.3212 (n=493)
+score: 0.158596 (n=493)
+short_liq: 2849.98 (n=493)
+spread_bps: 0.0207427 (n=493)
+structure_score: -0.0345631 (n=309)
+support: 47535.1 (n=309)
+swing_high: 47877 (n=309)
+swing_low: 47497.1 (n=309)
+trend15: 0.699797 (n=493)
+trend5: 0.139959 (n=493)
+vwap: 47402.2 (n=493)
+
+Interpretation: directional hit rate is candle-color accuracy only.
+It is not trading profitability, calibrated probability, or proof of predictive edge.
+Use a larger out-of-sample period and account for fees, spread, slippage, and execution.
+
+SIGNAL DIAGNOSTICS:
+These are candle-direction diagnostics, not profitability or calibrated probabilities.
+Evaluated directional signals: 488
+
+By predicted direction:
+UP: n=338, correct=169, incorrect=169, hit_rate=50.00%
+DOWN: n=150, correct=66, incorrect=84, hit_rate=44.00%
+
+By absolute heuristic score (not a probability):
+|score| 0.00-0.10: n=108, correct=62, incorrect=46, hit_rate=57.41%
+|score| 0.10-0.20: n=102, correct=48, incorrect=54, hit_rate=47.06%
+|score| 0.20-0.30: n=71, correct=34, incorrect=37, hit_rate=47.89%
+|score| 0.30-0.40: n=86, correct=37, incorrect=49, hit_rate=43.02%
+|score| 0.40-0.50: n=59, correct=27, incorrect=32, hit_rate=45.76%
+|score| 0.50+: n=62, correct=27, incorrect=35, hit_rate=43.55%
+
+Direction/score consistency for |score| >= 0.08:
+Aligned: 403/403
+
+Decision path (matches the resolver's 0.08 threshold):
+fallback (|score| < 0.08): n=85, correct=46, incorrect=39, hit_rate=54.12%
+composite score (|score| >= 0.08): n=403, correct=189, incorrect=214, hit_rate=46.90%
+
+Signal selection basis:
+not_saved: n=8, correct=2, incorrect=6, hit_rate=25.00%
+المحصلة الفنية متعددة العوامل: n=395, correct=187, incorrect=208, hit_rate=47.34%
+ترجيح الاتجاه والزخم بسبب حياد المحصلة: n=85, correct=46, incorrect=39, hit_rate=54.12%
+
+Descriptive confidence label:
+not_saved: n=8, correct=2, incorrect=6, hit_rate=25.00%
+متوسط: n=114, correct=55, incorrect=59, hit_rate=48.25%
+مرتفع نسبياً: n=187, correct=85, incorrect=102, hit_rate=45.45%
+منخفض: n=179, correct=93, incorrect=86, hit_rate=51.96%
+
+Technical pattern hit rates (groups can overlap when a signal has multiple patterns):
+No detected pattern: n=54, correct=30, incorrect=24, hit_rate=55.56%
+رأس وكتف: n=17, correct=9, incorrect=8, hit_rate=52.94%
+رأس وكتف مقلوب: n=28, correct=10, incorrect=18, hit_rate=35.71%
+علم صاعد محتمل: n=8, correct=4, incorrect=4, hit_rate=50.00%
+علم هابط محتمل: n=8, correct=4, incorrect=4, hit_rate=50.00%
+قاعان: n=145, correct=76, incorrect=69, hit_rate=52.41%
+قمتان: n=162, correct=81, incorrect=81, hit_rate=50.00%
+مثلث صاعد: n=11, correct=5, incorrect=6, hit_rate=45.45%
+مثلث متماثل: n=27, correct=12, incorrect=15, hit_rate=44.44%
+
+Liquidity-sweep events (observational):
+سحب سيولة أسفل القاع ثم إغلاق أعلاه: n=16, correct=9, incorrect=7, hit_rate=56.25%
+سحب سيولة أعلى القمة ثم إغلاق أسفلها: n=29, correct=12, incorrect=17, hit_rate=41.38%
+
+Breakout events (observational):
+اختراق صاعد: n=14, correct=6, incorrect=8, hit_rate=42.86%
+اختراق هابط: n=9, correct=6, incorrect=3, hit_rate=66.67%
+
+Retest events (observational):
+إعادة اختبار صاعدة ناجحة: n=20, correct=10, incorrect=10, hit_rate=50.00%
+إعادة اختبار هابطة ناجحة: n=24, correct=13, incorrect=11, hit_rate=54.17%
+
+Median saved feature values by outcome (descriptive only):
+trend5: correct median=1 (n=235) | incorrect median=1 (n=253)
+trend15: correct median=1 (n=235) | incorrect median=1 (n=253)
+rsi: correct median=53.212 (n=235) | incorrect median=50.62 (n=253)
+adx: correct median=40.039 (n=235) | incorrect median=40.765 (n=253)
+delta: correct median=-0.027794 (n=235) | incorrect median=-0.02774 (n=253)
+ofi: correct median=0 (n=235) | incorrect median=-0.013972 (n=253)
+obi: correct median=0.043898 (n=235) | incorrect median=0 (n=253)
+structure_score: correct median=0 (n=149) | incorrect median=0 (n=159)
+relvol: correct median=0.84928 (n=235) | incorrect median=0.73696 (n=253)
+atr_pct: correct median=0.23264 (n=235) | incorrect median=0.23243 (n=253)
+oi60: correct median=0.0020055 (n=234) | incorrect median=0.0021221 (n=252)
+pullback: correct median=0 (n=235) | incorrect median=0 (n=253)
+
+Chronological split (early vs recent; not a formal out-of-sample test):
+early_half: n=244, correct=113, incorrect=131, hit_rate=46.31%
+recent_half: n=244, correct=122, incorrect=122, hit_rate=50.00%
+
+PAPER EXECUTION MODEL (hypothetical; not real fills):
+Paper trades evaluated (non-overlapping): 235
+Paper entries skipped due to overlap: 254
+Late predictions excluded from paper execution: 0
+Fee/side: 5.00 bps | slippage/side: 1.00 bps
+Stop: 0.80 ATR | target: 1.20 ATR | max hold: 3 candles
+Paper win rate: 31.49%
+Paper expectancy: -11.05 bps/trade
+Paper profit factor: 0.35545524089738273
+Paper max drawdown: 22.94%
+Paper compounded return: -22.94%
+This paper model uses candle OHLC and fixed cost assumptions; it is not evidence of live execution quality.
