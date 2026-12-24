@@ -22,6 +22,11 @@ NUMERIC_FEATURES = (
     "structure_score", "relvol", "atr_pct", "oi60", "pullback",
     "basis_bps", "micro_bps", "spread_bps", "flow_quote",
     "absorption", "liq_events", "long_liq", "short_liq",
+    "resolver_input_score", "resolver_fallback_score",
+    "resolver_trend5_sign", "resolver_trend15_sign",
+    "resolver_momentum_bps", "resolver_momentum_sign",
+    "resolver_candle_body_bps", "resolver_candle_body_sign",
+    "resolver_last_nonflat_direction",
 )
 
 
@@ -170,10 +175,30 @@ def categorical_value(row, category):
     if category == "score_band":
         return score_band(row["score_num"])
     if category == "decision_path":
+        saved = features.get("resolver_decision_path")
+        if saved:
+            return str(saved)
         score = row["score_num"]
-        return "fallback (<0.08)" if score is not None and abs(score) < 0.08 else (
+        return "fallback (legacy trace unavailable)" if score is not None and abs(score) < 0.08 else (
             "composite (>=0.08)" if score is not None else "missing score"
         )
+    if category == "fallback_stage":
+        saved = features.get("resolver_fallback_stage")
+        if saved:
+            return str(saved)
+        score = row["score_num"]
+        basis = str(features.get("signal_basis") or "")
+        if score is not None and abs(score) >= 0.08:
+            return "not_used (composite; legacy trace)"
+        if "ترجيح الاتجاه والزخم بسبب حياد المحصلة" in basis:
+            return "trend_momentum (legacy; component values not saved)"
+        if "جسم الشمعة" in basis:
+            return "candle_body (legacy; component values not saved)"
+        if "آخر شمعة" in basis:
+            return "last_nonflat_candle (legacy)"
+        if "اضطراري" in basis:
+            return "forced_up_no_direction (legacy)"
+        return "legacy fallback stage unavailable"
     if category in ("trend_alignment", "flow_alignment", "move_size"):
         return row[category]
     if category == "signal_basis":
@@ -289,9 +314,9 @@ def build_diagnostics(rows):
         group_records.append(("move_size", label, n, good, bad, rate))
 
     categorical = (
-        "predicted_direction", "decision_path", "score_band", "trend_alignment",
-        "flow_alignment", "signal_basis", "confidence", "liquidity_sweep",
-        "breakout", "retest",
+        "predicted_direction", "decision_path", "fallback_stage", "score_band",
+        "trend_alignment", "flow_alignment", "signal_basis", "confidence",
+        "liquidity_sweep", "breakout", "retest",
     )
     lines += ["", "CONTEXT GROUPS:"]
     for category in categorical:
@@ -428,7 +453,11 @@ def write_outputs(rows, prefix):
         "paper_hold_bars", "move_size", "atr_move", "decision_path", "trend_alignment",
         "flow_alignment", "signal_basis", "confidence", "patterns", "rsi", "adx",
         "trend5", "trend15", "obi", "ofi", "delta", "relvol", "atr_pct",
-        "structure_score", "report_text",
+        "structure_score", "resolver_decision_path", "resolver_fallback_stage",
+        "resolver_input_score", "resolver_fallback_score", "resolver_trend5_sign",
+        "resolver_trend15_sign", "resolver_momentum_bps", "resolver_momentum_sign",
+        "resolver_candle_body_bps", "resolver_candle_body_sign",
+        "resolver_last_nonflat_direction", "report_text",
     ]
     with wrong_path.open("w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
@@ -440,6 +469,8 @@ def write_outputs(rows, prefix):
             output["decision_path"] = "fallback" if score is not None and abs(score) < 0.08 else "composite"
             output["signal_basis"] = features.get("signal_basis", "")
             output["confidence"] = features.get("confidence_label", features.get("confidence", ""))
+            output["resolver_decision_path"] = features.get("resolver_decision_path", "legacy/not saved")
+            output["resolver_fallback_stage"] = categorical_value(row, "fallback_stage")
             output["patterns"] = " | ".join(str(value) for value in features.get("patterns", []) if str(value).strip()) if isinstance(features.get("patterns"), (list, tuple, set)) else ""
             for key in NUMERIC_FEATURES:
                 output[key] = finite_float(features.get(key))
