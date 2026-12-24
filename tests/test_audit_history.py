@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from audit_history import format_signal_diagnostics, load_predictions
+from audit_history import format_signal_diagnostics, load_predictions, wilson_interval
 
 
 def prediction(direction, score, outcome, features, timestamp):
@@ -15,6 +15,26 @@ def prediction(direction, score, outcome, features, timestamp):
         "features_json": json.dumps(features),
         "target_open_utc": timestamp,
     }
+
+
+class WilsonIntervalTests(unittest.TestCase):
+    def test_interval_is_wide_for_small_samples(self):
+        low, high = wilson_interval(2, 4)
+        self.assertAlmostEqual(low, 15.0, delta=0.2)
+        self.assertAlmostEqual(high, 85.0, delta=0.2)
+
+    def test_interval_handles_perfect_and_zero_success_samples(self):
+        low, high = wilson_interval(10, 10)
+        self.assertLess(low, 100.0)
+        self.assertEqual(high, 100.0)
+        low, high = wilson_interval(0, 10)
+        self.assertEqual(low, 0.0)
+        self.assertGreater(high, 0.0)
+
+    def test_interval_rejects_invalid_counts(self):
+        self.assertIsNone(wilson_interval(0, 0))
+        self.assertIsNone(wilson_interval(5, 4))
+        self.assertIsNone(wilson_interval(-1, 4))
 
 
 class SignalDiagnosticsTests(unittest.TestCase):
