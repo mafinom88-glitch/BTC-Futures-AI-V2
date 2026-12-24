@@ -84,8 +84,8 @@ class AutomaticDiagnosticsPrivacyTests(unittest.TestCase):
             results = auto_diagnostics.publish_existing(outbox, self.root, "bot-diagnostics-reports")
 
         self.assertEqual(results, [
-            ("run_old", "already-published"),
             ("run_new", "published"),
+            ("run_old", "already-published"),
         ])
         publish.assert_called_once_with(pending, self.root, "bot-diagnostics-reports")
         self.assertTrue((pending / ".published").is_file())
