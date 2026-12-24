@@ -257,6 +257,7 @@ class AuditMainIntegrationTests(unittest.TestCase):
             previous_cwd = Path.cwd()
             try:
                 os.chdir(temp_dir)
+                Path("unused.sqlite3").touch()
                 output = io.StringIO()
                 with patch("sys.argv", [
                     "audit_history.py", "--db", "unused.sqlite3", "--max-hold", "1",
