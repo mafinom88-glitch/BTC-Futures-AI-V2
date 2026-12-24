@@ -1,0 +1,144 @@
+BTC FUTURES AI V2 — HISTORICAL AUDIT
+Database: [local SQLite database; not uploaded]
+Total prediction records: 483
+Matched closed candles: 482
+Directional predictions evaluated: 477
+Correct: 227
+Incorrect: 250
+Directional hit rate: 47.59%
+UP predictions: 334
+DOWN predictions: 145
+WAIT predictions: 4
+Flat candles: 1
+Skipped WAIT: 4
+Missing Binance candles: 0
+Pending candles: 1
+
+Numeric feature averages (only for records where the feature was saved):
+absorption: 0.010352 (n=483)
+adx: 38.3105 (n=483)
+atr_pct: 0.273526 (n=483)
+basis_bps: -3.13456 (n=483)
+delta: -0.0412291 (n=483)
+flow_quote: -173546 (n=483)
+funding: 9.96879e-05 (n=483)
+liq_events: 0.432712 (n=483)
+long_liq: 3729.54 (n=483)
+micro_bps: -3.51451e-05 (n=483)
+obi: -0.000670393 (n=483)
+ofi: -0.0116678 (n=483)
+oi60: 0.0022857 (n=481)
+price: 47517 (n=483)
+pullback: 0.167702 (n=483)
+relvol: 1.05281 (n=483)
+resistance: 47704.2 (n=299)
+resolver_candle_body_bps: -1.04321 (n=70)
+resolver_candle_body_sign: 0 (n=70)
+resolver_fallback_score: 0.414286 (n=70)
+resolver_input_score: 0.237013 (n=70)
+resolver_last_nonflat_direction: 0 (n=70)
+resolver_momentum_bps: 0.1366 (n=70)
+resolver_momentum_sign: 0 (n=70)
+resolver_trend15_sign: 1 (n=70)
+resolver_trend5_sign: 0.142857 (n=70)
+rsi: 50.2922 (n=483)
+score: 0.160815 (n=483)
+short_liq: 2907.98 (n=483)
+spread_bps: 0.0207873 (n=483)
+structure_score: -0.041505 (n=299)
+support: 47510.7 (n=299)
+swing_high: 47856.3 (n=299)
+swing_low: 47473.5 (n=299)
+trend15: 0.693582 (n=483)
+trend5: 0.163561 (n=483)
+vwap: 47378.1 (n=483)
+
+Interpretation: directional hit rate is candle-color accuracy only.
+It is not trading profitability, calibrated probability, or proof of predictive edge.
+Use a larger out-of-sample period and account for fees, spread, slippage, and execution.
+
+SIGNAL DIAGNOSTICS:
+These are candle-direction diagnostics, not profitability or calibrated probabilities.
+Evaluated directional signals: 477
+
+By predicted direction:
+UP: n=333, correct=165, incorrect=168, hit_rate=49.55%
+DOWN: n=144, correct=62, incorrect=82, hit_rate=43.06%
+
+By absolute heuristic score (not a probability):
+|score| 0.00-0.10: n=102, correct=57, incorrect=45, hit_rate=55.88%
+|score| 0.10-0.20: n=100, correct=46, incorrect=54, hit_rate=46.00%
+|score| 0.20-0.30: n=68, correct=33, incorrect=35, hit_rate=48.53%
+|score| 0.30-0.40: n=86, correct=37, incorrect=49, hit_rate=43.02%
+|score| 0.40-0.50: n=59, correct=27, incorrect=32, hit_rate=45.76%
+|score| 0.50+: n=62, correct=27, incorrect=35, hit_rate=43.55%
+
+Direction/score consistency for |score| >= 0.08:
+Aligned: 396/396
+
+Decision path (matches the resolver's 0.08 threshold):
+fallback (|score| < 0.08): n=81, correct=42, incorrect=39, hit_rate=51.85%
+composite score (|score| >= 0.08): n=396, correct=185, incorrect=211, hit_rate=46.72%
+
+Signal selection basis:
+not_saved: n=8, correct=2, incorrect=6, hit_rate=25.00%
+المحصلة الفنية متعددة العوامل: n=388, correct=183, incorrect=205, hit_rate=47.16%
+ترجيح الاتجاه والزخم بسبب حياد المحصلة: n=81, correct=42, incorrect=39, hit_rate=51.85%
+
+Descriptive confidence label:
+not_saved: n=8, correct=2, incorrect=6, hit_rate=25.00%
+متوسط: n=110, correct=53, incorrect=57, hit_rate=48.18%
+مرتفع نسبياً: n=187, correct=85, incorrect=102, hit_rate=45.45%
+منخفض: n=172, correct=87, incorrect=85, hit_rate=50.58%
+
+Technical pattern hit rates (groups can overlap when a signal has multiple patterns):
+No detected pattern: n=51, correct=28, incorrect=23, hit_rate=54.90%
+رأس وكتف: n=17, correct=9, incorrect=8, hit_rate=52.94%
+رأس وكتف مقلوب: n=27, correct=10, incorrect=17, hit_rate=37.04%
+علم صاعد محتمل: n=8, correct=4, incorrect=4, hit_rate=50.00%
+علم هابط محتمل: n=8, correct=4, incorrect=4, hit_rate=50.00%
+قاعان: n=138, correct=70, incorrect=68, hit_rate=50.72%
+قمتان: n=162, correct=81, incorrect=81, hit_rate=50.00%
+مثلث صاعد: n=11, correct=5, incorrect=6, hit_rate=45.45%
+مثلث متماثل: n=26, correct=12, incorrect=14, hit_rate=46.15%
+
+Liquidity-sweep events (observational):
+سحب سيولة أسفل القاع ثم إغلاق أعلاه: n=14, correct=7, incorrect=7, hit_rate=50.00%
+سحب سيولة أعلى القمة ثم إغلاق أسفلها: n=28, correct=12, incorrect=16, hit_rate=42.86%
+
+Breakout events (observational):
+اختراق صاعد: n=13, correct=5, incorrect=8, hit_rate=38.46%
+اختراق هابط: n=9, correct=6, incorrect=3, hit_rate=66.67%
+
+Retest events (observational):
+إعادة اختبار صاعدة ناجحة: n=20, correct=10, incorrect=10, hit_rate=50.00%
+إعادة اختبار هابطة ناجحة: n=24, correct=13, incorrect=11, hit_rate=54.17%
+
+Median saved feature values by outcome (descriptive only):
+trend5: correct median=1 (n=227) | incorrect median=1 (n=250)
+trend15: correct median=1 (n=227) | incorrect median=1 (n=250)
+rsi: correct median=53.299 (n=227) | incorrect median=50.525 (n=250)
+adx: correct median=38.905 (n=227) | incorrect median=40.542 (n=250)
+delta: correct median=-0.029713 (n=227) | incorrect median=-0.024788 (n=250)
+ofi: correct median=-0.0009881 (n=227) | incorrect median=-0.014252 (n=250)
+obi: correct median=0.043898 (n=227) | incorrect median=-0.0043509 (n=250)
+structure_score: correct median=0 (n=141) | incorrect median=0 (n=156)
+relvol: correct median=0.85471 (n=227) | incorrect median=0.73787 (n=250)
+atr_pct: correct median=0.23138 (n=227) | incorrect median=0.23015 (n=250)
+oi60: correct median=0.002151 (n=226) | incorrect median=0.0021819 (n=249)
+pullback: correct median=0 (n=227) | incorrect median=0 (n=250)
+
+Chronological split (early vs recent; not a formal out-of-sample test):
+early_half: n=238, correct=110, incorrect=128, hit_rate=46.22%
+recent_half: n=239, correct=117, incorrect=122, hit_rate=48.95%
+
+PAPER EXECUTION MODEL (hypothetical; not real fills):
+Paper trades evaluated: 476
+Fee/side: 5.00 bps | slippage/side: 1.00 bps
+Stop: 0.80 ATR | target: 1.20 ATR | max hold: 3 candles
+Paper win rate: 29.41%
+Paper expectancy: -12.96 bps/trade
+Paper profit factor: 0.2823351354903514
+Paper max drawdown: 46.14%
+Paper compounded return: -46.14%
+This paper model uses candle OHLC and fixed cost assumptions; it is not evidence of live execution quality.

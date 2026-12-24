@@ -1,0 +1,176 @@
+﻿group_type,group,n,correct,incorrect,hit_rate_pct
+move_size,large (>=0.75 ATR),113,55,58,48.67256637168141
+move_size,medium (0.35-0.75 ATR),158,78,80,49.36708860759494
+move_size,small (0.10-0.35 ATR),156,76,80,48.717948717948715
+move_size,tiny (<0.10 ATR),50,18,32,36.0
+predicted_direction,DOWN,144,62,82,43.05555555555556
+predicted_direction,UP,333,165,168,49.549549549549546
+decision_path,composite,62,29,33,46.774193548387096
+decision_path,composite (>=0.08),334,156,178,46.706586826347305
+decision_path,fallback,7,5,2,71.42857142857143
+decision_path,fallback (legacy trace unavailable),74,37,37,50.0
+fallback_stage,not_used,62,29,33,46.774193548387096
+fallback_stage,not_used (composite; legacy trace),334,156,178,46.706586826347305
+fallback_stage,trend_momentum,7,5,2,71.42857142857143
+fallback_stage,trend_momentum (legacy; component values not saved),74,37,37,50.0
+score_band,0.00-0.10,102,57,45,55.88235294117647
+score_band,0.10-0.20,100,46,54,46.0
+score_band,0.20-0.30,68,33,35,48.529411764705884
+score_band,0.30-0.40,86,37,49,43.02325581395349
+score_band,0.40-0.50,59,27,32,45.76271186440678
+score_band,0.50+,62,27,35,43.54838709677419
+trend_alignment,both/timeframes aligned,250,119,131,47.6
+trend_alignment,mixed/neutral,227,108,119,47.57709251101321
+flow_alignment,all available flow aligned,139,68,71,48.92086330935252
+flow_alignment,all available flow opposed,66,35,31,53.03030303030303
+flow_alignment,mixed flow,272,124,148,45.588235294117645
+signal_basis,not saved,8,2,6,25.0
+signal_basis,المحصلة الفنية متعددة العوامل,388,183,205,47.16494845360825
+signal_basis,ترجيح الاتجاه والزخم بسبب حياد المحصلة,81,42,39,51.851851851851855
+confidence,not saved,8,2,6,25.0
+confidence,ضعيف,17,8,9,47.05882352941177
+confidence,قوي نسبياً,32,14,18,43.75
+confidence,متوسط,110,53,57,48.18181818181818
+confidence,مرتفع نسبياً,155,71,84,45.806451612903224
+confidence,منخفض,155,79,76,50.96774193548387
+liquidity_sweep,none/not saved,435,208,227,47.81609195402299
+liquidity_sweep,سحب سيولة أسفل القاع ثم إغلاق أعلاه,14,7,7,50.0
+liquidity_sweep,سحب سيولة أعلى القمة ثم إغلاق أسفلها,28,12,16,42.857142857142854
+breakout,none/not saved,455,216,239,47.472527472527474
+breakout,اختراق صاعد,13,5,8,38.46153846153846
+breakout,اختراق هابط,9,6,3,66.66666666666667
+retest,none/not saved,433,204,229,47.11316397228637
+retest,إعادة اختبار صاعدة ناجحة,20,10,10,50.0
+retest,إعادة اختبار هابطة ناجحة,24,13,11,54.166666666666664
+direction_x_trend_alignment,DOWN + both/timeframes aligned,22,9,13,40.90909090909091
+direction_x_trend_alignment,DOWN + mixed/neutral,122,53,69,43.442622950819676
+direction_x_trend_alignment,UP + both/timeframes aligned,228,110,118,48.24561403508772
+direction_x_trend_alignment,UP + mixed/neutral,105,55,50,52.38095238095238
+direction_x_flow_alignment,DOWN + all available flow aligned,52,23,29,44.23076923076923
+direction_x_flow_alignment,DOWN + all available flow opposed,6,4,2,66.66666666666667
+direction_x_flow_alignment,DOWN + mixed flow,86,35,51,40.69767441860465
+direction_x_flow_alignment,UP + all available flow aligned,87,45,42,51.724137931034484
+direction_x_flow_alignment,UP + all available flow opposed,60,31,29,51.666666666666664
+direction_x_flow_alignment,UP + mixed flow,186,89,97,47.8494623655914
+direction_x_move_size,DOWN + large (>=0.75 ATR),31,13,18,41.935483870967744
+direction_x_move_size,DOWN + medium (0.35-0.75 ATR),48,23,25,47.916666666666664
+direction_x_move_size,DOWN + small (0.10-0.35 ATR),52,23,29,44.23076923076923
+direction_x_move_size,DOWN + tiny (<0.10 ATR),13,3,10,23.076923076923077
+direction_x_move_size,UP + large (>=0.75 ATR),82,42,40,51.21951219512195
+direction_x_move_size,UP + medium (0.35-0.75 ATR),110,55,55,50.0
+direction_x_move_size,UP + small (0.10-0.35 ATR),104,53,51,50.96153846153846
+direction_x_move_size,UP + tiny (<0.10 ATR),37,15,22,40.54054054054054
+pattern,no detected pattern,231,114,117,49.35064935064935
+pattern,رأس وكتف,17,9,8,52.94117647058823
+pattern,رأس وكتف مقلوب,27,10,17,37.03703703703704
+pattern,علم صاعد محتمل,8,4,4,50.0
+pattern,علم هابط محتمل,8,4,4,50.0
+pattern,قاعان,138,70,68,50.72463768115942
+pattern,قمتان,162,81,81,50.0
+pattern,مثلث صاعد,11,5,6,45.45454545454545
+pattern,مثلث متماثل,26,12,14,46.15384615384615
+feature:trend5,Q1,197,94,103,47.71573604060914
+feature:trend5,Q2,280,133,147,47.5
+feature:trend15,Q1,477,227,250,47.58909853249476
+feature:rsi,Q1,96,46,50,47.916666666666664
+feature:rsi,Q2,95,38,57,40.0
+feature:rsi,Q3,95,45,50,47.36842105263158
+feature:rsi,Q4,95,55,40,57.89473684210526
+feature:rsi,Q5,96,43,53,44.791666666666664
+feature:adx,Q1,96,46,50,47.916666666666664
+feature:adx,Q2,97,47,50,48.45360824742268
+feature:adx,Q3,94,46,48,48.93617021276596
+feature:adx,Q4,94,44,50,46.808510638297875
+feature:adx,Q5,96,44,52,45.833333333333336
+feature:delta,Q1,96,47,49,48.958333333333336
+feature:delta,Q2,95,44,51,46.31578947368421
+feature:delta,Q3,95,49,46,51.578947368421055
+feature:delta,Q4,95,43,52,45.26315789473684
+feature:delta,Q5,96,44,52,45.833333333333336
+feature:ofi,Q1,96,47,49,48.958333333333336
+feature:ofi,Q2,95,49,46,51.578947368421055
+feature:ofi,Q3,95,36,59,37.89473684210526
+feature:ofi,Q4,95,49,46,51.578947368421055
+feature:ofi,Q5,96,46,50,47.916666666666664
+feature:obi,Q1,96,35,61,36.458333333333336
+feature:obi,Q2,95,49,46,51.578947368421055
+feature:obi,Q3,95,49,46,51.578947368421055
+feature:obi,Q4,95,44,51,46.31578947368421
+feature:obi,Q5,96,50,46,52.083333333333336
+feature:structure_score,Q1,60,26,34,43.333333333333336
+feature:structure_score,Q2,67,35,32,52.23880597014925
+feature:structure_score,Q3,56,30,26,53.57142857142857
+feature:structure_score,Q4,65,30,35,46.15384615384615
+feature:structure_score,Q5,49,20,29,40.816326530612244
+feature:relvol,Q1,96,37,59,38.541666666666664
+feature:relvol,Q2,95,44,51,46.31578947368421
+feature:relvol,Q3,95,40,55,42.10526315789474
+feature:relvol,Q4,95,52,43,54.73684210526316
+feature:relvol,Q5,96,54,42,56.25
+feature:atr_pct,Q1,96,49,47,51.041666666666664
+feature:atr_pct,Q2,95,45,50,47.36842105263158
+feature:atr_pct,Q3,95,42,53,44.21052631578947
+feature:atr_pct,Q4,95,46,49,48.421052631578945
+feature:atr_pct,Q5,96,45,51,46.875
+feature:oi60,Q1,95,51,44,53.68421052631579
+feature:oi60,Q2,95,40,55,42.10526315789474
+feature:oi60,Q3,95,46,49,48.421052631578945
+feature:oi60,Q4,95,37,58,38.94736842105263
+feature:oi60,Q5,95,52,43,54.73684210526316
+feature:pullback,Q1,388,191,197,49.22680412371134
+feature:pullback,Q2,89,36,53,40.449438202247194
+feature:basis_bps,Q1,96,41,55,42.708333333333336
+feature:basis_bps,Q2,95,48,47,50.526315789473685
+feature:basis_bps,Q3,95,51,44,53.68421052631579
+feature:basis_bps,Q4,95,43,52,45.26315789473684
+feature:basis_bps,Q5,96,44,52,45.833333333333336
+feature:micro_bps,Q1,96,39,57,40.625
+feature:micro_bps,Q2,95,46,49,48.421052631578945
+feature:micro_bps,Q3,95,46,49,48.421052631578945
+feature:micro_bps,Q4,95,41,54,43.1578947368421
+feature:micro_bps,Q5,96,55,41,57.291666666666664
+feature:spread_bps,Q1,96,47,49,48.958333333333336
+feature:spread_bps,Q2,95,47,48,49.473684210526315
+feature:spread_bps,Q3,95,45,50,47.36842105263158
+feature:spread_bps,Q4,95,50,45,52.63157894736842
+feature:spread_bps,Q5,96,38,58,39.583333333333336
+feature:flow_quote,Q1,96,46,50,47.916666666666664
+feature:flow_quote,Q2,95,49,46,51.578947368421055
+feature:flow_quote,Q3,95,40,55,42.10526315789474
+feature:flow_quote,Q4,95,53,42,55.78947368421053
+feature:flow_quote,Q5,96,39,57,40.625
+feature:absorption,Q1,434,206,228,47.465437788018434
+feature:absorption,Q2,43,21,22,48.83720930232558
+feature:liq_events,Q1,382,177,205,46.33507853403141
+feature:liq_events,Q2,95,50,45,52.63157894736842
+feature:long_liq,Q1,429,199,230,46.386946386946384
+feature:long_liq,Q2,48,28,20,58.333333333333336
+feature:short_liq,Q1,429,204,225,47.55244755244755
+feature:short_liq,Q2,48,23,25,47.916666666666664
+feature:resolver_input_score,Q1,14,7,7,50.0
+feature:resolver_input_score,Q2,14,7,7,50.0
+feature:resolver_input_score,Q3,13,7,6,53.84615384615385
+feature:resolver_input_score,Q4,14,6,8,42.857142857142854
+feature:resolver_input_score,Q5,14,7,7,50.0
+feature:resolver_fallback_score,Q1,14,7,7,50.0
+feature:resolver_fallback_score,Q2,15,7,8,46.666666666666664
+feature:resolver_fallback_score,Q3,20,10,10,50.0
+feature:resolver_fallback_score,Q4,20,10,10,50.0
+feature:resolver_trend5_sign,Q1,29,14,15,48.275862068965516
+feature:resolver_trend5_sign,Q2,40,20,20,50.0
+feature:resolver_trend15_sign,Q1,69,34,35,49.27536231884058
+feature:resolver_momentum_bps,Q1,14,10,4,71.42857142857143
+feature:resolver_momentum_bps,Q2,14,5,9,35.714285714285715
+feature:resolver_momentum_bps,Q3,13,5,8,38.46153846153846
+feature:resolver_momentum_bps,Q4,14,5,9,35.714285714285715
+feature:resolver_momentum_bps,Q5,14,9,5,64.28571428571429
+feature:resolver_momentum_sign,Q1,34,17,17,50.0
+feature:resolver_momentum_sign,Q2,35,17,18,48.57142857142857
+feature:resolver_candle_body_bps,Q1,14,9,5,64.28571428571429
+feature:resolver_candle_body_bps,Q2,14,4,10,28.571428571428573
+feature:resolver_candle_body_bps,Q3,13,6,7,46.15384615384615
+feature:resolver_candle_body_bps,Q4,14,6,8,42.857142857142854
+feature:resolver_candle_body_bps,Q5,14,9,5,64.28571428571429
+feature:resolver_candle_body_sign,Q1,35,16,19,45.714285714285715
+feature:resolver_candle_body_sign,Q2,34,18,16,52.94117647058823
+feature:resolver_last_nonflat_direction,Q1,69,34,35,49.27536231884058
