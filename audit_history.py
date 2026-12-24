@@ -495,7 +495,9 @@ def main():
     lines += [
         "",
         "PAPER EXECUTION MODEL (hypothetical; not real fills):",
-        f"Paper trades evaluated: {paper_summary['trades']}",
+        f"Paper trades evaluated (non-overlapping): {paper_summary['trades']}",
+        f"Paper entries skipped due to overlap: {sum(row['paper_trade_status'] == 'overlap_skipped' for row in output_rows)}",
+        f"Late predictions excluded from paper execution: {sum(row['paper_trade_status'] == 'late_prediction_excluded' for row in output_rows)}",
         f"Fee/side: {args.fee_bps:.2f} bps | slippage/side: {args.slippage_bps:.2f} bps",
         f"Stop: {args.stop_atr:.2f} ATR | target: {args.target_atr:.2f} ATR | max hold: {args.max_hold} candles",
         f"Paper win rate: {paper_summary['win_rate_pct']:.2f}%" if paper_summary["win_rate_pct"] is not None else "Paper win rate: unavailable",
