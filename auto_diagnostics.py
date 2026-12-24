@@ -251,8 +251,13 @@ def publish_bundle(bundle_dir: Path, repo_root: Path, branch: str, remote: str =
         )
 
     destination_rel = Path("reports") / "diagnostics" / bundle_dir.parent.name / bundle_dir.name
-    temporary_parent = Path(tempfile.mkdtemp(prefix="btc_ai_report_worktree_"))
+    # Android Termux may expose /tmp as read-only. Keep the temporary worktree
+    # under the verified-writable repository directory instead.
+    temporary_parent = Path(tempfile.mkdtemp(
+        prefix=".btc_ai_report_worktree_", dir=str(root)
+    ))
     worktree = temporary_parent / "worktree"
+    safe_worktree = str(worktree.resolve())
     added = False
     try:
         add = run_command(
@@ -270,18 +275,23 @@ def publish_bundle(bundle_dir: Path, repo_root: Path, branch: str, remote: str =
         # Force-add the sanitized bundle: user/global ignore rules on Android may
         # otherwise reject report files even though they are intentionally publishable.
         staged = run_command(
-            ["git", "add", "--force", "--", destination_rel.as_posix()], worktree
+            ["git", "-c", f"safe.directory={safe_worktree}",
+             "add", "--force", "--", destination_rel.as_posix()], worktree
         )
         if staged.returncode != 0:
             raise RuntimeError("Could not stage diagnostics files.")
-        changed = run_command(["git", "diff", "--cached", "--quiet"], worktree)
+        changed = run_command(
+            ["git", "-c", f"safe.directory={safe_worktree}",
+             "diff", "--cached", "--quiet"], worktree
+        )
         if changed.returncode == 0:
             return "already-published"
         if changed.returncode != 1:
             raise RuntimeError("Could not inspect staged changes.")
 
         commit = run_command(
-            ["git", "-c", "user.name=BTC Futures AI Diagnostics",
+            ["git", "-c", f"safe.directory={safe_worktree}",
+             "-c", "user.name=BTC Futures AI Diagnostics",
              "-c", "user.email=diagnostics@users.noreply.github.com",
              "commit", "-m", f"Add automatic diagnostics {bundle_dir.name}"],
             worktree,
@@ -289,7 +299,8 @@ def publish_bundle(bundle_dir: Path, repo_root: Path, branch: str, remote: str =
         if commit.returncode != 0:
             raise RuntimeError("Git could not commit the diagnostics bundle.")
         push = run_command(
-            ["git", "push", remote, f"HEAD:refs/heads/{branch}"], worktree
+            ["git", "-c", f"safe.directory={safe_worktree}",
+             "push", remote, f"HEAD:refs/heads/{branch}"], worktree
         )
         if push.returncode != 0:
             raise RuntimeError(
